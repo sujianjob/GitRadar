@@ -2,6 +2,31 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.4.0] - 2026-11-27
+
+### Added
+- **右侧面板新增「项目摘要」且默认展示**：
+  - 统一重构本地仓库、远程 Star 与 GitHub 榜单三大详情视图的右侧 README 区域，顶部新增「项目摘要 / README」切换栏，默认展示 AI 生成的中文结构化项目摘要（一句话定位、核心特性、适用场景与技术栈）。
+  - 摘要与译文持久化缓存在 `~/Library/Application Support/GitRadar/ai_cache.json`，再次点击已生成过摘要的仓库直接秒开，无需重复消耗 Token；支持一键「重新生成」。
+- **中文优先 README 智能探测**：
+  - 本地与远程均新增正文中文语言判定；若默认 `README.md` 非中文，自动解析文档顶部语言切换链接（如 `[简体中文](docs/README_zh.md)`）并多策略扫描/并发探测常见中文 README 文件，存在时优先默认展示中文原版。
+  - 若不存在原生中文 README，直接展示原文，同时保留右上角手动「AI 翻译」与「看原文 / 看中文译文」切换能力。
+- **AI 助手设置中心（OpenAI 兼容协议）**：
+  - 偏好设置新增「AI 助手」标签页，支持任意 OpenAI 兼容 `/chat/completions` 接口（内置 DeepSeek、OpenAI、硅基流动、通义千问、智谱 GLM、本地 Ollama 一键预设）。
+  - 支持通过 `GET /models` 自动拉取可用模型列表、下拉快速切换与在线连通性测试，并支持一键清空本地 AI 缓存。
+
+### Changed
+- **AI 请求健壮性与兜底机制**：
+  - 内置 3 级自动降级重试（参数自动放宽与超长上下文精简），兼容推理模型及多段 `content` / `reasoning_content` 等多种返回格式，并自动清理 `<think>` 标签。
+  - 多次重试仍失败时自动切换本地规则兜底摘要，确保右侧摘要区始终可读并支持一键重试。
+
+### Fixed
+- 修复远程 Star 列表加载 README 期间提前发起 AI 请求导致触发 `URLError.cancelled` 误报失败的竞态问题。
+- 修复右侧顶部栏模型名称过长时挤压「项目摘要」按钮导致文字折行的布局问题。
+- 修复无 Release 的远程 Star 仓库每次点击卡片重复触发远程拉取，以及跨视图缓存未命中的问题。
+
+---
+
 ## [0.3.0] - 2026-11-23
 
 ### Added
