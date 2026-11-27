@@ -25,11 +25,13 @@ struct PersistedRadarConfig: Codable {
     var githubStarAccounts: [GitHubStarAccount]?
     var defaultCloneDirectory: String?
     var starredSortOption: StarredRepoSortOption?
+    var aiConfig: AIConfig?
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case directories = "扫描目录"
     case githubStars = "远程 Star"
+    case ai = "AI 助手"
     case filter = "过滤管理"
     case groups = "分组管理"
     case gitAndCache = "Git 与缓存"
@@ -42,6 +44,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .directories: return "folder"
         case .githubStars: return "star.circle"
+        case .ai: return "sparkles"
         case .filter: return "line.3.horizontal.decrease.circle"
         case .groups: return "tag"
         case .gitAndCache: return "slider.horizontal.3"
@@ -107,6 +110,13 @@ final class RadarStore: ObservableObject {
     @Published var fetchUsePrune: Bool = true
     @Published var autoScanOnLaunch: Bool = true
 
+    // AI 摘要与 README 翻译配置及缓存状态
+    @Published var aiConfig: AIConfig = AIConfig()
+    @Published var aiCacheMap: [String: AICacheEntry] = [:]
+    @Published var generatingSummaryKeys: Set<String> = []
+    @Published var translatingReadmeKeys: Set<String> = []
+    @Published var aiErrorMap: [String: String] = [:]
+
     // 运行状态与反馈
     @Published var isScanning: Bool = false
     @Published var busyRepoIDs: Set<String> = []
@@ -124,6 +134,7 @@ final class RadarStore: ObservableObject {
     let configFileURL: URL
     let starredCacheFileURL: URL
     let rankingCacheFileURL: URL
+    let aiCacheFileURL: URL
 
     init() {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -132,6 +143,7 @@ final class RadarStore: ObservableObject {
         self.configFileURL = dir.appendingPathComponent("config.json")
         self.starredCacheFileURL = dir.appendingPathComponent("starred_cache.json")
         self.rankingCacheFileURL = dir.appendingPathComponent("ranking_cache.json")
+        self.aiCacheFileURL = dir.appendingPathComponent("ai_cache.json")
 
         self.installedEditors = ExternalLauncher.installedEditors()
         self.installedTerminals = ExternalLauncher.installedTerminals()
@@ -139,6 +151,7 @@ final class RadarStore: ObservableObject {
         loadConfig()
         loadStarredCache()
         loadRankingCache()
+        loadAICache()
 
         if preferredEditorPath == nil {
             preferredEditorPath = installedEditors.first?.bundlePath
@@ -177,6 +190,9 @@ final class RadarStore: ObservableObject {
             self.githubStarAccounts = decoded.githubStarAccounts ?? []
             self.defaultCloneDirectory = decoded.defaultCloneDirectory
             self.starredSortOption = decoded.starredSortOption ?? .starredDateDesc
+            if let savedAI = decoded.aiConfig {
+                self.aiConfig = savedAI
+            }
             return
         }
 
@@ -213,7 +229,8 @@ final class RadarStore: ObservableObject {
             autoScanOnLaunch: autoScanOnLaunch,
             githubStarAccounts: githubStarAccounts,
             defaultCloneDirectory: defaultCloneDirectory,
-            starredSortOption: starredSortOption
+            starredSortOption: starredSortOption,
+            aiConfig: aiConfig
         )
         if let data = try? JSONEncoder().encode(cfg) {
             try? data.write(to: configFileURL, options: .atomic)
@@ -246,6 +263,159 @@ final class RadarStore: ObservableObject {
     func saveRankingCache() {
         if let data = try? JSONEncoder().encode(rankingCacheMap) {
             try? data.write(to: rankingCacheFileURL, options: .atomic)
+        }
+    }
+
+    private func loadAICache() {
+        if let data = try? Data(contentsOf: aiCacheFileURL),
+           let decoded = try? JSONDecoder().decode([String: AICacheEntry].self, from: data) {
+            self.aiCacheMap = decoded
+        }
+    }
+
+    func saveAICache() {
+        if let data = try? JSONEncoder().encode(aiCacheMap) {
+            try? data.write(to: aiCacheFileURL, options: .atomic)
+        }
+    }
+
+    func clearAICache() {
+        aiCacheMap.removeAll()
+        aiErrorMap.removeAll()
+        try? FileManager.default.removeItem(at: aiCacheFileURL)
+        showBanner("已清空所有 AI 摘要与翻译缓存")
+    }
+
+    func cachedSummary(for repoKey: String) -> String? {
+        guard let entry = aiCacheMap[repoKey],
+              let summary = entry.summary,
+              !summary.isEmpty else {
+            return nil
+        }
+        return summary
+    }
+
+    func cachedTranslatedReadme(for repoKey: String) -> String? {
+        guard let entry = aiCacheMap[repoKey],
+              let translated = entry.translatedReadme,
+              !translated.isEmpty else {
+            return nil
+        }
+        return translated
+    }
+
+    func cachedAIModelName(for repoKey: String) -> String? {
+        aiCacheMap[repoKey]?.modelName
+    }
+
+    func ensureProjectSummary(
+        repoKey: String,
+        repoName: String,
+        description: String?,
+        language: String?,
+        topics: [String],
+        readmeText: String?,
+        contentHash: String,
+        force: Bool = false
+    ) async {
+        guard aiConfig.isConfigured else { return }
+        if !force, cachedSummary(for: repoKey) != nil {
+            return
+        }
+        guard !generatingSummaryKeys.contains(repoKey) else { return }
+
+        let hasAnyContext = !(readmeText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            || !(description?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        guard hasAnyContext else { return }
+
+        let errKey = "\(repoKey)::summary"
+        aiErrorMap[errKey] = nil
+        generatingSummaryKeys.insert(repoKey)
+        defer { generatingSummaryKeys.remove(repoKey) }
+
+        let cfg = aiConfig
+        do {
+            let summary = try await AIService.generateProjectSummary(
+                repoName: repoName,
+                description: description,
+                language: language,
+                topics: topics,
+                readmeText: readmeText,
+                config: cfg
+            )
+            var entry = aiCacheMap[repoKey] ?? AICacheEntry(
+                contentHash: contentHash,
+                summary: nil,
+                translatedReadme: nil,
+                modelName: nil,
+                updatedAt: Date()
+            )
+            if entry.contentHash != contentHash {
+                entry.contentHash = contentHash
+                entry.translatedReadme = nil
+            }
+            entry.summary = summary
+            entry.modelName = cfg.trimmedModel
+            entry.updatedAt = Date()
+            aiCacheMap[repoKey] = entry
+            saveAICache()
+        } catch is CancellationError {
+            return
+        } catch let urlErr as URLError where urlErr.code == .cancelled {
+            return
+        } catch {
+            aiErrorMap[errKey] = error.localizedDescription
+        }
+    }
+
+    func ensureReadmeTranslation(
+        repoKey: String,
+        repoName: String,
+        readmeText: String,
+        contentHash: String,
+        force: Bool = false
+    ) async {
+        guard aiConfig.isConfigured else { return }
+        if !force, cachedTranslatedReadme(for: repoKey) != nil {
+            return
+        }
+        guard !translatingReadmeKeys.contains(repoKey) else { return }
+        guard !readmeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+
+        let errKey = "\(repoKey)::translate"
+        aiErrorMap[errKey] = nil
+        translatingReadmeKeys.insert(repoKey)
+        defer { translatingReadmeKeys.remove(repoKey) }
+
+        let cfg = aiConfig
+        do {
+            let translated = try await AIService.translateReadmeToChinese(
+                repoName: repoName,
+                readmeText: readmeText,
+                config: cfg
+            )
+            var entry = aiCacheMap[repoKey] ?? AICacheEntry(
+                contentHash: contentHash,
+                summary: nil,
+                translatedReadme: nil,
+                modelName: nil,
+                updatedAt: Date()
+            )
+            if entry.contentHash != contentHash {
+                entry.contentHash = contentHash
+                entry.summary = nil
+            }
+            entry.translatedReadme = translated
+            entry.modelName = cfg.trimmedModel
+            entry.updatedAt = Date()
+            aiCacheMap[repoKey] = entry
+            saveAICache()
+        } catch is CancellationError {
+            return
+        } catch let urlErr as URLError where urlErr.code == .cancelled {
+            return
+        } catch {
+            aiErrorMap[errKey] = error.localizedDescription
         }
     }
 
@@ -1478,7 +1648,7 @@ final class RadarStore: ObservableObject {
     }
 
     func hydrateStarredRepoDetailsIfNeeded(_ repo: StarredRepository, force: Bool = false) async {
-        if !force && repo.readmeFullText != nil && repo.latestReleaseTag != nil {
+        if !force && repo.readmeFullText != nil {
             return
         }
         guard !hydratingStarredIDs.contains(repo.id) else { return }
@@ -1507,8 +1677,10 @@ final class RadarStore: ObservableObject {
                 starredRepositories[idx].latestReleaseHTMLURL = result.latestReleaseHTMLURL
             }
             if let full = result.readmeFullText {
+                starredRepositories[idx].readmeFileName = result.readmeFileName
                 starredRepositories[idx].readmeExcerpt = result.readmeExcerpt
                 starredRepositories[idx].readmeFullText = full
+                starredRepositories[idx].readmeIsChinese = result.readmeIsChinese
             }
             saveStarredCache()
         }
@@ -1700,8 +1872,10 @@ final class RadarStore: ObservableObject {
                 updated.latestReleasePublishedAt = old.latestReleasePublishedAt
                 updated.latestReleaseBody = old.latestReleaseBody
                 updated.latestReleaseHTMLURL = old.latestReleaseHTMLURL
+                updated.readmeFileName = old.readmeFileName
                 updated.readmeExcerpt = old.readmeExcerpt
                 updated.readmeFullText = old.readmeFullText
+                updated.readmeIsChinese = old.readmeIsChinese
                 return updated
             }
 
@@ -1790,8 +1964,10 @@ final class RadarStore: ObservableObject {
                 entry.items[idx].latestReleaseHTMLURL = result.latestReleaseHTMLURL
             }
             if let full = result.readmeFullText {
+                entry.items[idx].readmeFileName = result.readmeFileName
                 entry.items[idx].readmeExcerpt = result.readmeExcerpt
                 entry.items[idx].readmeFullText = full
+                entry.items[idx].readmeIsChinese = result.readmeIsChinese
             }
             rankingCacheMap[key] = entry
             updatedAny = true

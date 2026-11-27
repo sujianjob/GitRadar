@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 
 enum ProjectMetadataInspector {
@@ -33,15 +34,39 @@ enum ProjectMetadataInspector {
         "static/favicon.png"
     ]
 
-    private static let candidateReadmeFiles: [String] = [
-        "README.zh-CN.md",
-        "README_CN.md",
-        "README.zh.md",
+    private static let candidateDefaultReadmeFiles: [String] = [
         "README.md",
         "readme.md",
         "Readme.md",
+        "README.MD",
         "README.txt",
         "SKILL.md"
+    ]
+
+    static let candidateChineseReadmeFiles: [String] = [
+        "README.zh-CN.md",
+        "README_zh-CN.md",
+        "README-zh-CN.md",
+        "README_zh_CN.md",
+        "README.zh_CN.md",
+        "README_CN.md",
+        "README-CN.md",
+        "README.CN.md",
+        "README.zh.md",
+        "README_zh.md",
+        "README-zh.md",
+        "README.zh-Hans.md",
+        "README_zh-Hans.md",
+        "README.cn.md",
+        "README_cn.md",
+        "README-cn.md",
+        "docs/README.zh-CN.md",
+        "docs/README_zh-CN.md",
+        "docs/README-zh-CN.md",
+        "docs/README_CN.md",
+        "docs/README.zh.md",
+        "docs/README_zh.md",
+        "docs/README-zh.md"
     ]
 
     static var avatarCacheDirectory: URL {
@@ -227,47 +252,238 @@ enum ProjectMetadataInspector {
         return .generic
     }
 
-    // MARK: - 3. 读取并提取 README 前置项目简介
-    static func extractReadme(at repoPath: String) -> (fileName: String?, excerpt: String?, fullText: String?, rawText: String?) {
+    // MARK: - 3. 读取并提取 README 前置项目简介（若默认 README 非中文，自动探测中文版 README）
+    static func extractReadme(at repoPath: String) -> (fileName: String?, excerpt: String?, fullText: String?, rawText: String?, isChinese: Bool) {
         let fm = FileManager.default
 
-        var foundFileName: String? = nil
-        var rawContent: String? = nil
+        func readReadmeFile(relativePath: String) -> String? {
+            let full = (repoPath as NSString).appendingPathComponent(relativePath)
+            guard fm.fileExists(atPath: full),
+                  let data = try? Data(contentsOf: URL(fileURLWithPath: full)),
+                  let text = String(data: data.prefix(65_536), encoding: .utf8),
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return nil
+            }
+            return text
+        }
 
-        for candidate in candidateReadmeFiles {
-            let full = (repoPath as NSString).appendingPathComponent(candidate)
-            if fm.fileExists(atPath: full),
-               let data = try? Data(contentsOf: URL(fileURLWithPath: full)),
-               let text = String(data: data.prefix(65_536), encoding: .utf8),
-               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                foundFileName = candidate
-                rawContent = text
+        // 1. 先定位默认 README
+        var defaultFileName: String? = nil
+        var defaultRaw: String? = nil
+
+        for candidate in candidateDefaultReadmeFiles {
+            if let text = readReadmeFile(relativePath: candidate) {
+                defaultFileName = candidate
+                defaultRaw = text
                 break
             }
         }
 
-        // 如果根目录没找到，检查常见的二级目录（如 docs/README.md）
-        if rawContent == nil {
+        if defaultRaw == nil {
             for sub in ["docs/README.md", "web/README.md", "server/README.md"] {
-                let full = (repoPath as NSString).appendingPathComponent(sub)
-                if fm.fileExists(atPath: full),
-                   let data = try? Data(contentsOf: URL(fileURLWithPath: full)),
-                   let text = String(data: data.prefix(65_536), encoding: .utf8),
-                   !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    foundFileName = sub
-                    rawContent = text
+                if let text = readReadmeFile(relativePath: sub) {
+                    defaultFileName = sub
+                    defaultRaw = text
                     break
                 }
             }
         }
 
-        guard let raw = rawContent else {
-            return (nil, nil, nil, nil)
+        // 2. 若默认 README 本身已经是中文，直接采用
+        if let raw = defaultRaw, let fileName = defaultFileName {
+            let cleaned = cleanMarkdownForPreview(raw)
+            if isPrimarilyChinese(cleaned) {
+                let excerpt = buildBriefIntro(from: cleaned)
+                return (fileName, excerpt, cleaned, raw, true)
+            }
+        }
+
+        // 3. 默认 README 非中文（或不存在）时，优先检查默认 README 顶部指向中文版的相对链接
+        if let raw = defaultRaw {
+            let linkedPaths = extractChineseReadmeRelativePaths(from: raw)
+            for relPath in linkedPaths {
+                if let cnRaw = readReadmeFile(relativePath: relPath) {
+                    let cnCleaned = cleanMarkdownForPreview(cnRaw)
+                    if isPrimarilyChinese(cnCleaned) {
+                        let excerpt = buildBriefIntro(from: cnCleaned)
+                        return (relPath, excerpt, cnCleaned, cnRaw, true)
+                    }
+                }
+            }
+        }
+
+        // 4. 按常见中文 README 命名候选列表查找
+        for candidate in candidateChineseReadmeFiles {
+            if let cnRaw = readReadmeFile(relativePath: candidate) {
+                let cnCleaned = cleanMarkdownForPreview(cnRaw)
+                if !cnCleaned.isEmpty {
+                    let excerpt = buildBriefIntro(from: cnCleaned)
+                    return (candidate, excerpt, cnCleaned, cnRaw, isPrimarilyChinese(cnCleaned))
+                }
+            }
+        }
+
+        // 5. 大小写不敏感扫描根目录与 docs/ 目录，匹配任意中文 README 文件名
+        for subDir in ["", "docs"] {
+            let dirPath = subDir.isEmpty ? repoPath : (repoPath as NSString).appendingPathComponent(subDir)
+            if let items = try? fm.contentsOfDirectory(atPath: dirPath) {
+                let matched = items.first { name in
+                    let lower = name.lowercased()
+                    guard lower.hasPrefix("readme"), lower.hasSuffix(".md") else { return false }
+                    return lower.contains("zh") || lower.contains("_cn") || lower.contains("-cn") || lower.contains(".cn.")
+                }
+                if let matched {
+                    let relPath = subDir.isEmpty ? matched : "\(subDir)/\(matched)"
+                    if let cnRaw = readReadmeFile(relativePath: relPath) {
+                        let cnCleaned = cleanMarkdownForPreview(cnRaw)
+                        if !cnCleaned.isEmpty {
+                            let excerpt = buildBriefIntro(from: cnCleaned)
+                            return (relPath, excerpt, cnCleaned, cnRaw, isPrimarilyChinese(cnCleaned))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. 确实不存在中文版 README，回退返回默认 README（isChinese = false，后续可由 AI 翻译）
+        guard let raw = defaultRaw else {
+            return (nil, nil, nil, nil, false)
         }
 
         let cleanedFull = cleanMarkdownForPreview(raw)
         let excerpt = buildBriefIntro(from: cleanedFull)
-        return (foundFileName, excerpt, cleanedFull, raw)
+        return (defaultFileName, excerpt, cleanedFull, raw, false)
+    }
+
+    /// 计算文本的稳定内容摘要哈希（用于 AI 摘要/翻译缓存失效判断）
+    static func contentHash(for text: String) -> String {
+        let digest = SHA256.hash(data: Data(text.utf8))
+        return digest.prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// 判断清洗后的 README 正文是否主要为中文
+    static func isPrimarilyChinese(_ text: String) -> Bool {
+        guard !text.isEmpty else { return false }
+        // 移除 fenced code blocks 和 URL，避免代码与链接干扰判断
+        var stripped = text.replacingOccurrences(
+            of: #"```[\s\S]*?```"#,
+            with: "",
+            options: .regularExpression
+        )
+        stripped = stripped.replacingOccurrences(
+            of: #"https?://\S+"#,
+            with: "",
+            options: .regularExpression
+        )
+
+        var chineseCount = 0
+        var latinCount = 0
+        var scanned = 0
+
+        for scalar in stripped.unicodeScalars {
+            let v = scalar.value
+            if (0x4E00...0x9FFF).contains(v) || (0x3400...0x4DBF).contains(v) {
+                chineseCount += 1
+                scanned += 1
+            } else if (0x0041...0x005A).contains(v) || (0x0061...0x007A).contains(v) {
+                latinCount += 1
+                scanned += 1
+            }
+            if scanned >= 4000 { break }
+        }
+
+        if chineseCount < 8 { return false }
+        let total = chineseCount + latinCount
+        guard total > 0 else { return false }
+        let ratio = Double(chineseCount) / Double(total)
+        // 中文技术文档常夹杂大量英文术语/API，汉字占比 >= 15% 且至少 20 字，或较短文档汉字占比 >= 30% 即视为中文
+        return (chineseCount >= 20 && ratio >= 0.15) || ratio >= 0.30
+    }
+
+    /// 从 README 前 80 行中提取指向中文版 README 的相对路径（如 `[简体中文](docs/README_zh.md)`）
+    static func extractChineseReadmeRelativePaths(from rawMarkdown: String) -> [String] {
+        let lines = rawMarkdown.components(separatedBy: .newlines).prefix(80)
+        let chineseLabelKeywords = ["中文", "简体", "繁体", "汉语", "chinese", "zh-cn", "zh_cn", "zh-hans"]
+        var candidates: [String] = []
+        var seen: Set<String> = []
+
+        func consider(label: String, href: String) {
+            let lowerLabel = label.lowercased()
+            let lowerHref = href.lowercased()
+            guard !lowerHref.isEmpty,
+                  !lowerHref.hasPrefix("#"),
+                  !lowerHref.hasPrefix("mailto:") else {
+                return
+            }
+
+            // 仅处理相对路径或 GitHub blob 路径
+            var relative = href.trimmingCharacters(in: .whitespacesAndNewlines)
+            if lowerHref.hasPrefix("http://") || lowerHref.hasPrefix("https://") {
+                // 尝试从 https://github.com/owner/repo/blob/<branch>/<path> 提取相对路径
+                if let range = relative.range(of: #"/blob/[^/]+/(.+)$"#, options: .regularExpression) {
+                    let tail = String(relative[range])
+                    let parts = tail.split(separator: "/", maxSplits: 3, omittingEmptySubsequences: true)
+                    if parts.count >= 3 {
+                        relative = String(parts[2...].joined(separator: "/"))
+                    } else {
+                        return
+                    }
+                } else {
+                    return
+                }
+            }
+
+            // 去掉锚点与 query
+            if let hashIdx = relative.firstIndex(of: "#") {
+                relative = String(relative[..<hashIdx])
+            }
+            if let queryIdx = relative.firstIndex(of: "?") {
+                relative = String(relative[..<queryIdx])
+            }
+            while relative.hasPrefix("./") {
+                relative = String(relative.dropFirst(2))
+            }
+            while relative.hasPrefix("/") {
+                relative = String(relative.dropFirst(1))
+            }
+
+            let lowerRel = relative.lowercased()
+            guard lowerRel.hasSuffix(".md") || lowerRel.hasSuffix(".markdown") else { return }
+
+            let labelLooksChinese = chineseLabelKeywords.contains { lowerLabel.contains($0) }
+            let pathLooksChinese = lowerRel.contains("zh") || lowerRel.contains("_cn") || lowerRel.contains("-cn") || lowerRel.contains(".cn.")
+            guard labelLooksChinese || pathLooksChinese else { return }
+
+            if !seen.contains(relative) {
+                seen.insert(relative)
+                candidates.append(relative)
+            }
+        }
+
+        let mdLinkRegex = try? NSRegularExpression(pattern: #"\[([^\]]+)\]\(([^)]+)\)"#)
+        let htmlLinkRegex = try? NSRegularExpression(pattern: #"<a[^>]+href=["']([^"']+)["'][^>]*>([^<]*)</a>"#, options: .caseInsensitive)
+
+        for line in lines {
+            let nsLine = line as NSString
+            let fullRange = NSRange(location: 0, length: nsLine.length)
+
+            if let matches = mdLinkRegex?.matches(in: line, range: fullRange) {
+                for m in matches where m.numberOfRanges >= 3 {
+                    let label = nsLine.substring(with: m.range(at: 1))
+                    let href = nsLine.substring(with: m.range(at: 2))
+                    consider(label: label, href: href)
+                }
+            }
+            if let matches = htmlLinkRegex?.matches(in: line, range: fullRange) {
+                for m in matches where m.numberOfRanges >= 3 {
+                    let href = nsLine.substring(with: m.range(at: 1))
+                    let label = nsLine.substring(with: m.range(at: 2))
+                    consider(label: label, href: href)
+                }
+            }
+        }
+
+        return candidates
     }
 
     /// 清洗 README 中的徽章盾牌、HTML 标签和 Frontmatter，保留干净易读的介绍文本

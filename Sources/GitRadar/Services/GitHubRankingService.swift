@@ -419,7 +419,7 @@ enum GitHubRankingService {
         var req = URLRequest(url: url)
         req.timeoutInterval = 15
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
         req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

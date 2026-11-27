@@ -14,7 +14,6 @@ struct RepoDetailView: View {
     @State private var commitMessage: String = ""
     @State private var showNewBranchPopover: Bool = false
     @State private var newBranchName: String = ""
-    @State private var isReadmeExpanded: Bool = false
 
     var isBusy: Bool {
         store.busyRepoIDs.contains(repo.id)
@@ -33,10 +32,23 @@ struct RepoDetailView: View {
 
                 Divider()
 
-                // MARK: 2. 上方 README 简介区域（至少占右侧栏总高度的 2/5，无 README 时留空）
-                readmeOverviewSection
-                    .frame(width: geo.size.width, height: max(220, geo.size.height * 0.42))
-                    .background(AppTheme.cardBackground)
+                // MARK: 2. 上方 AI 项目摘要与中文优先 README 区域（占右侧栏约 42% 高度）
+                ReadmeOverviewSectionView(
+                    repoKey: repo.primaryRemoteSlug.map { "remote:\($0.lowercased())" } ?? "local:\(repo.path)",
+                    repoName: repo.name,
+                    description: nil,
+                    language: repo.techStack.rawValue,
+                    topics: [],
+                    readmeFileName: repo.readmeFileName,
+                    readmeExcerpt: repo.readmeExcerpt,
+                    readmeFullText: repo.readmeFullText,
+                    readmeIsChinese: repo.readmeIsChinese,
+                    isHydrating: false,
+                    hideWhenEmpty: true,
+                    store: store
+                )
+                .frame(width: geo.size.width, height: max(220, geo.size.height * 0.42))
+                .background(AppTheme.cardBackground)
 
                 Divider()
 
@@ -72,9 +84,6 @@ struct RepoDetailView: View {
                 .frame(width: geo.size.width)
                 .frame(maxHeight: .infinity)
             }
-        }
-        .onChange(of: repo.id) { _, _ in
-            isReadmeExpanded = false
         }
     }
 
@@ -291,65 +300,6 @@ struct RepoDetailView: View {
         .fixedSize(horizontal: true, vertical: true)
         .disabled(disabled)
         .opacity(disabled ? 0.5 : 1.0)
-    }
-
-    // MARK: - 2. 上方 README 简介区域（占 2/5 高度；若无 README 则直接留空）
-    @ViewBuilder
-    private var readmeOverviewSection: some View {
-        if let excerpt = repo.readmeExcerpt, !excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "book.pages")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text("项目简介")
-                        .font(.system(size: 12, weight: .semibold))
-                    if let fileName = repo.readmeFileName {
-                        Text(fileName)
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if let full = repo.readmeFullText, full.count > excerpt.count {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.15)) {
-                                isReadmeExpanded.toggle()
-                            }
-                        } label: {
-                            Text(isReadmeExpanded ? "收起全文" : "展开全文")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(AppTheme.accent)
-                        }
-                        .buttonStyle(.plain)
-                        .fixedSize()
-                    }
-                }
-
-                ScrollView {
-                    Text(isReadmeExpanded ? (repo.readmeFullText ?? excerpt) : excerpt)
-                        .font(.system(size: 12))
-                        .lineSpacing(4)
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .textSelection(.enabled)
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(AppTheme.subtleSurface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
-                )
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 20)
-            .padding(.vertical, 12)
-        } else {
-            // 项目没有 README 时完全留空，不显示任何“未检测到 xxx”提示文字
-            Color.clear
-        }
     }
 
     // MARK: - 3A. 工作区变更列表

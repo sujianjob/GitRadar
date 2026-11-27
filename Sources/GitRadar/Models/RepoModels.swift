@@ -300,6 +300,7 @@ struct GitRepository: Identifiable, Hashable, Codable {
     var readmeFileName: String?
     var readmeExcerpt: String?
     var readmeFullText: String?
+    var readmeIsChinese: Bool = false
 
     // 最近一次提交
     var lastCommitHash: String?
@@ -620,8 +621,10 @@ struct StarredRepository: Identifiable, Codable, Hashable, Sendable {
     var latestReleasePublishedAt: Date?
     var latestReleaseBody: String?
     var latestReleaseHTMLURL: String?
+    var readmeFileName: String? = nil
     var readmeExcerpt: String?
     var readmeFullText: String?
+    var readmeIsChinese: Bool? = nil
 
     var techStack: ProjectTechStack {
         let lang = (language ?? "").lowercased()
@@ -740,8 +743,10 @@ struct RankedRepository: Identifiable, Codable, Hashable, Sendable {
     var latestReleasePublishedAt: Date?
     var latestReleaseBody: String?
     var latestReleaseHTMLURL: String?
+    var readmeFileName: String? = nil
     var readmeExcerpt: String?
     var readmeFullText: String?
+    var readmeIsChinese: Bool? = nil
 
     var techStack: ProjectTechStack {
         let lang = (language ?? "").lowercased()
@@ -822,8 +827,10 @@ struct RankedRepository: Identifiable, Codable, Hashable, Sendable {
             latestReleasePublishedAt: latestReleasePublishedAt,
             latestReleaseBody: latestReleaseBody,
             latestReleaseHTMLURL: latestReleaseHTMLURL,
+            readmeFileName: readmeFileName,
             readmeExcerpt: readmeExcerpt,
-            readmeFullText: readmeFullText
+            readmeFullText: readmeFullText,
+            readmeIsChinese: readmeIsChinese
         )
     }
 }

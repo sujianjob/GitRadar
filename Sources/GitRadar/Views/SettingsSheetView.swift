@@ -17,6 +17,15 @@ struct SettingsSheetView: View {
     @State private var starTokenTestMessage: String? = nil
     @State private var starTokenTestSuccess: Bool = false
 
+    @State private var isTestingAI: Bool = false
+    @State private var aiTestMessage: String? = nil
+    @State private var aiTestSuccess: Bool = false
+    @State private var availableAIModels: [String] = []
+    @State private var isFetchingAIModels: Bool = false
+    @State private var aiModelFetchMessage: String? = nil
+    @State private var aiModelFetchSuccess: Bool = false
+    @State private var autoFetchModelsTask: Task<Void, Never>? = nil
+
     private let availableIcons = [
         "folder", "sparkles", "briefcase", "wrench.and.screwdriver",
         "globe", "cpu", "terminal", "cube.box", "bolt", "star"
@@ -55,7 +64,7 @@ struct SettingsSheetView: View {
                                     .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
                                     .lineLimit(1)
                             }
-                            .padding(.horizontal, 11)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 5.5)
                             .background(
                                 RoundedRectangle(cornerRadius: 6)
@@ -108,6 +117,8 @@ struct SettingsSheetView: View {
                     directoriesTab
                 case .githubStars:
                     githubStarsTab
+                case .ai:
+                    aiSettingsTab
                 case .filter:
                     FilterRulesContentView(store: store)
                 case .groups:
@@ -123,7 +134,7 @@ struct SettingsSheetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(AppTheme.canvasBackground)
         }
-        .frame(width: 860, height: 560)
+        .frame(width: 940, height: 580)
     }
 
     // MARK: - Tab 1: 扫描目录管理
@@ -771,6 +782,361 @@ struct SettingsSheetView: View {
         .padding(18)
     }
 
+    // MARK: - Tab 2: AI 助手设置（OpenAI 兼容接口）
+    private var aiSettingsTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // 1. 总开关与功能说明卡片
+                HStack(spacing: 12) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent)
+                        .frame(width: 34, height: 34)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(AppTheme.accent.opacity(0.12))
+                        )
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text("AI 项目摘要与 README 中文翻译")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(store.aiConfig.isConfigured ? "已就绪" : "待配置")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(store.aiConfig.isConfigured ? AppTheme.statusClean : AppTheme.statusDirty)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill((store.aiConfig.isConfigured ? AppTheme.statusClean : AppTheme.statusDirty).opacity(0.12))
+                                )
+                        }
+
+                        Text("仅支持 OpenAI 兼容协议（/chat/completions）。选中仓库时自动生成中文摘要；查看非中文且无中文版 README 时按需翻译，结果自动缓存本地。")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Toggle("启用 AI", isOn: $store.aiConfig.isEnabled)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .onChange(of: store.aiConfig.isEnabled) { _, _ in
+                            store.saveConfig()
+                        }
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 2. 接口配置卡片
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Text("OpenAI 兼容接口配置")
+                            .font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text("快捷预设：")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        ForEach(AIConfig.presets) { preset in
+                            Button(preset.name) {
+                                store.aiConfig.baseURL = preset.baseURL
+                                store.aiConfig.model = preset.defaultModel
+                                aiTestMessage = nil
+                                availableAIModels = []
+                                aiModelFetchMessage = nil
+                                store.saveConfig()
+                                scheduleFetchAIModels(debounced: false, autoSelectIfMismatch: true)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                    }
+
+                    Divider()
+
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+                        GridRow {
+                            Text("API Base URL")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 100, alignment: .trailing)
+
+                            TextField("例如：https://api.deepseek.com/v1", text: $store.aiConfig.baseURL)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 12, design: .monospaced))
+                                .onChange(of: store.aiConfig.baseURL) { _, _ in
+                                    aiTestMessage = nil
+                                    store.saveConfig()
+                                    scheduleFetchAIModels(debounced: true, autoSelectIfMismatch: true)
+                                }
+                        }
+
+                        GridRow {
+                            Text("API Key")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 100, alignment: .trailing)
+
+                            SecureField(
+                                store.aiConfig.isLocalEndpoint ? "本地接口可留空" : "输入 sk-... 密钥（仅保存在本机配置文件）",
+                                text: $store.aiConfig.apiKey
+                            )
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12, design: .monospaced))
+                            .onChange(of: store.aiConfig.apiKey) { _, _ in
+                                aiTestMessage = nil
+                                store.saveConfig()
+                                scheduleFetchAIModels(debounced: true, autoSelectIfMismatch: true)
+                            }
+                        }
+
+                        GridRow {
+                            Text("模型名称 (Model)")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 100, alignment: .trailing)
+
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 6) {
+                                    TextField("自动获取或手动输入模型名称", text: $store.aiConfig.model)
+                                        .textFieldStyle(.roundedBorder)
+                                        .font(.system(size: 12, design: .monospaced))
+                                        .onChange(of: store.aiConfig.model) { _, _ in
+                                            aiTestMessage = nil
+                                            store.saveConfig()
+                                        }
+
+                                    if !availableAIModels.isEmpty {
+                                        Menu {
+                                            ForEach(availableAIModels, id: \.self) { modelID in
+                                                Button {
+                                                    store.aiConfig.model = modelID
+                                                    aiTestMessage = nil
+                                                    store.saveConfig()
+                                                } label: {
+                                                    HStack {
+                                                        Text(modelID)
+                                                        if modelID == store.aiConfig.trimmedModel {
+                                                            Image(systemName: "checkmark")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } label: {
+                                            HStack(spacing: 4) {
+                                                Text("选择模型 (\(availableAIModels.count))")
+                                                    .font(.system(size: 11, weight: .medium))
+                                                Image(systemName: "chevron.up.chevron.down")
+                                                    .font(.system(size: 9))
+                                            }
+                                        }
+                                        .menuStyle(.borderedButton)
+                                        .controlSize(.small)
+                                        .fixedSize()
+                                    }
+
+                                    Button {
+                                        scheduleFetchAIModels(debounced: false, autoSelectIfMismatch: true)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            if isFetchingAIModels {
+                                                ProgressView().controlSize(.mini)
+                                            } else {
+                                                Image(systemName: "arrow.clockwise")
+                                                    .font(.system(size: 10.5))
+                                            }
+                                            Text(isFetchingAIModels ? "获取中..." : "获取模型")
+                                                .font(.system(size: 11, weight: .medium))
+                                        }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .fixedSize()
+                                    .disabled(isFetchingAIModels || store.aiConfig.trimmedBaseURL.isEmpty || (!store.aiConfig.isLocalEndpoint && store.aiConfig.trimmedAPIKey.isEmpty))
+                                    .help("从接口 /models 自动拉取可用模型列表")
+                                }
+
+                                if let hint = aiModelFetchMessage {
+                                    Text(hint)
+                                        .font(.system(size: 10.5))
+                                        .foregroundStyle(aiModelFetchSuccess ? .secondary : AppTheme.statusDirty)
+                                        .lineLimit(2)
+                                }
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 10) {
+                        Spacer()
+                        Button {
+                            store.saveConfig()
+                            let cfg = store.aiConfig
+                            isTestingAI = true
+                            aiTestMessage = nil
+                            Task {
+                                let res = await AIService.testConnection(config: cfg)
+                                isTestingAI = false
+                                aiTestSuccess = res.success
+                                aiTestMessage = res.message
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if isTestingAI {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "bolt.horizontal.circle")
+                                        .font(.system(size: 11.5))
+                                }
+                                Text(isTestingAI ? "正在测试连接..." : "测试连接")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.accent)
+                        .controlSize(.small)
+                        .disabled(isTestingAI)
+                    }
+
+                    if let msg = aiTestMessage {
+                        HStack(spacing: 6) {
+                            Image(systemName: aiTestSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .font(.system(size: 11.5))
+                            Text(msg)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .textSelection(.enabled)
+                            Spacer()
+                            Button {
+                                aiTestMessage = nil
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .foregroundStyle(aiTestSuccess ? AppTheme.statusClean : AppTheme.statusDanger)
+                        .padding(8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill((aiTestSuccess ? AppTheme.statusClean : AppTheme.statusDanger).opacity(0.08))
+                        )
+                    }
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 3. 本地 AI 缓存管理卡片
+                HStack(spacing: 12) {
+                    Image(systemName: "internaldrive")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("本地 AI 摘要与翻译缓存")
+                            .font(.system(size: 12, weight: .semibold))
+                        let summaryCount = store.aiCacheMap.values.filter { $0.summary != nil }.count
+                        let transCount = store.aiCacheMap.values.filter { $0.translatedReadme != nil }.count
+                        Text("当前已缓存 \(summaryCount) 份项目摘要、\(transCount) 份中文 README 译文（README 内容不变时直接复用，不重复消耗 Token）。")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button("清空 AI 缓存") {
+                        store.clearAICache()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(store.aiCacheMap.isEmpty)
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+            }
+            .padding(18)
+        }
+        .onAppear {
+            if availableAIModels.isEmpty {
+                scheduleFetchAIModels(debounced: false, autoSelectIfMismatch: store.aiConfig.trimmedModel.isEmpty)
+            }
+        }
+        .onDisappear {
+            autoFetchModelsTask?.cancel()
+            autoFetchModelsTask = nil
+        }
+    }
+
+    private func scheduleFetchAIModels(debounced: Bool, autoSelectIfMismatch: Bool) {
+        autoFetchModelsTask?.cancel()
+        let snapshot = store.aiConfig
+        guard !snapshot.trimmedBaseURL.isEmpty,
+              snapshot.isLocalEndpoint || !snapshot.trimmedAPIKey.isEmpty else {
+            availableAIModels = []
+            aiModelFetchMessage = nil
+            return
+        }
+
+        autoFetchModelsTask = Task {
+            if debounced {
+                try? await Task.sleep(nanoseconds: 650_000_000)
+                if Task.isCancelled { return }
+            }
+
+            let cfg = store.aiConfig
+            guard !cfg.trimmedBaseURL.isEmpty,
+                  cfg.isLocalEndpoint || !cfg.trimmedAPIKey.isEmpty else {
+                return
+            }
+
+            isFetchingAIModels = true
+            defer { isFetchingAIModels = false }
+
+            do {
+                let models = try await AIService.fetchAvailableModels(config: cfg)
+                if Task.isCancelled { return }
+                availableAIModels = models
+                aiModelFetchSuccess = true
+
+                let currentModel = store.aiConfig.trimmedModel
+                if currentModel.isEmpty || (autoSelectIfMismatch && !models.contains(currentModel)) {
+                    if let first = models.first {
+                        store.aiConfig.model = first
+                        store.saveConfig()
+                        aiModelFetchMessage = "已自动获取 \(models.count) 个可用模型，已自动填入「\(first)」，可在右侧下拉切换"
+                    }
+                } else {
+                    aiModelFetchMessage = "已自动获取 \(models.count) 个可用模型，可在右侧下拉切换"
+                }
+            } catch {
+                if Task.isCancelled { return }
+                availableAIModels = []
+                aiModelFetchSuccess = false
+                aiModelFetchMessage = "自动获取模型列表失败（可手动填写模型名称）：\(error.localizedDescription)"
+            }
+        }
+    }
+
     // MARK: - Tab 3: 虚拟分组管理
     private var groupsTab: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1234,7 +1600,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息

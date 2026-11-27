@@ -12,7 +12,6 @@ struct RankedRepoDetailView: View {
     }
 
     @State private var selectedTab: RankedInspectorTab = .release
-    @State private var isReadmeExpanded: Bool = false
 
     var isCloning: Bool {
         store.cloningStarredIDs.contains(repo.id)
@@ -35,10 +34,23 @@ struct RankedRepoDetailView: View {
 
                 Divider()
 
-                // MARK: 2. 上方项目简介与 README 预览区域（占约 42% 高度）
-                readmeOverviewSection
-                    .frame(width: geo.size.width, height: max(220, geo.size.height * 0.42))
-                    .background(AppTheme.cardBackground)
+                // MARK: 2. 上方 AI 项目摘要与中文优先 README 区域（占约 42% 高度）
+                ReadmeOverviewSectionView(
+                    repoKey: "remote:\(repo.fullName.lowercased())",
+                    repoName: repo.name,
+                    description: repo.description,
+                    language: repo.language,
+                    topics: repo.topics,
+                    readmeFileName: localRepo?.readmeFileName ?? repo.readmeFileName,
+                    readmeExcerpt: localRepo?.readmeExcerpt ?? repo.readmeExcerpt,
+                    readmeFullText: localRepo?.readmeFullText ?? repo.readmeFullText,
+                    readmeIsChinese: localRepo != nil ? localRepo?.readmeIsChinese : repo.readmeIsChinese,
+                    isHydrating: isHydrating,
+                    hideWhenEmpty: false,
+                    store: store
+                )
+                .frame(width: geo.size.width, height: max(220, geo.size.height * 0.42))
+                .background(AppTheme.cardBackground)
 
                 Divider()
 
@@ -75,7 +87,6 @@ struct RankedRepoDetailView: View {
             }
         }
         .task(id: repo.id) {
-            isReadmeExpanded = false
             await store.hydrateRankedRepoDetailsIfNeeded(repo)
         }
     }
@@ -206,99 +217,6 @@ struct RankedRepoDetailView: View {
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     }
                 }
-            }
-        }
-    }
-
-    // MARK: - 2. README 简介与正文区域
-    private var readmeOverviewSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "book.closed")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                Text("项目简介 (README)")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-
-                if let lang = repo.language, !lang.isEmpty {
-                    Text(lang)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(AppTheme.subtleSurface)
-                        )
-                }
-
-                Spacer()
-
-                if (localRepo?.readmeFullText ?? repo.readmeFullText) != nil {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.15)) {
-                            isReadmeExpanded.toggle()
-                        }
-                    } label: {
-                        Text(isReadmeExpanded ? "收起简介" : "展开全文")
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(AppTheme.accent)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 20)
-            .padding(.vertical, 8)
-            .background(AppTheme.subtleSurface)
-
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let desc = repo.description, !desc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(desc)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(AppTheme.subtleSurface)
-                            )
-                    }
-
-                    let fullReadme = localRepo?.readmeFullText ?? repo.readmeFullText
-                    let excerptReadme = localRepo?.readmeExcerpt ?? repo.readmeExcerpt
-
-                    if let content = isReadmeExpanded ? fullReadme : (excerptReadme ?? fullReadme),
-                       !content.isEmpty {
-                        Text(content)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.primary.opacity(0.86))
-                            .lineSpacing(3.5)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else if isHydrating {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                                .controlSize(.small)
-                            Text("正在从 GitHub 加载 README 与最新 Release...")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.top, 16)
-                    } else {
-                        Text("暂无更多 README 预览内容，可点击右上角「刷新」或打开 GitHub 主页查看。")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.tertiary)
-                            .padding(.top, 8)
-                    }
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 20)
-                .padding(.vertical, 12)
             }
         }
     }

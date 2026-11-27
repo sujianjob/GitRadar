@@ -164,6 +164,7 @@ enum GitService {
             readmeFileName: readmeInfo.fileName,
             readmeExcerpt: readmeInfo.excerpt,
             readmeFullText: readmeInfo.fullText,
+            readmeIsChinese: readmeInfo.isChinese,
             lastCommitHash: latestCommit?.shortHash,
             lastCommitMessage: latestCommit?.subject,
             lastCommitAuthor: latestCommit?.author,

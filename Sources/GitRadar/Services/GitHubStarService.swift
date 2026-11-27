@@ -51,7 +51,7 @@ enum GitHubStarService {
         var req = URLRequest(url: userURL)
         req.timeoutInterval = 10
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
         req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
@@ -99,7 +99,7 @@ enum GitHubStarService {
                     var rateReq = URLRequest(url: rateURL)
                     rateReq.timeoutInterval = 10
                     rateReq.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-                    rateReq.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
+                    rateReq.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
                     rateReq.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
                     if let (_, rateResp) = try? await URLSession.shared.data(for: rateReq),
                        let rateHttp = rateResp as? HTTPURLResponse,
@@ -207,7 +207,7 @@ enum GitHubStarService {
             var request = URLRequest(url: url)
             request.timeoutInterval = 15
             request.setValue("application/vnd.github.star+json", forHTTPHeaderField: "Accept")
-            request.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
+            request.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
             request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
             if !token.isEmpty {
                 request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -315,8 +315,10 @@ enum GitHubStarService {
         var latestReleasePublishedAt: Date?
         var latestReleaseBody: String?
         var latestReleaseHTMLURL: String?
+        var readmeFileName: String?
         var readmeExcerpt: String?
         var readmeFullText: String?
+        var readmeIsChinese: Bool?
     }
 
     static func fetchReleaseAndReadme(
@@ -334,8 +336,10 @@ enum GitHubStarService {
             latestReleasePublishedAt: parseISO8601(rel?.published_at),
             latestReleaseBody: rel?.body,
             latestReleaseHTMLURL: rel?.html_url,
+            readmeFileName: readme?.fileName,
             readmeExcerpt: readme?.excerpt,
-            readmeFullText: readme?.fullText
+            readmeFullText: readme?.fullText,
+            readmeIsChinese: readme?.isChinese
         )
     }
 
@@ -346,7 +350,7 @@ enum GitHubStarService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
         if let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             request.setValue("Bearer \(token.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
         }
@@ -360,41 +364,53 @@ enum GitHubStarService {
         return dto
     }
 
+    private static func fetchRawFile(
+        fullName: String,
+        defaultBranch: String,
+        relativePath: String
+    ) async -> String? {
+        let encodedPath = relativePath
+            .split(separator: "/")
+            .map { $0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }
+            .joined(separator: "/")
+        let rawURLStr = "https://raw.githubusercontent.com/\(fullName)/\(defaultBranch)/\(encodedPath)"
+        guard let url = URL(string: rawURLStr) else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 8
+        req.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              let http = resp as? HTTPURLResponse,
+              (200...299).contains(http.statusCode),
+              let text = String(data: data.prefix(65_536), encoding: .utf8),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        return text
+    }
+
     private static func fetchRemoteReadme(
         fullName: String,
         defaultBranch: String,
         token: String?
-    ) async -> (excerpt: String, fullText: String)? {
-        // 优先通过 raw.githubusercontent.com 拉取 README（不消耗 GitHub REST API 限流配额）
-        let candidates = [
-            "https://raw.githubusercontent.com/\(fullName)/\(defaultBranch)/README.zh-CN.md",
-            "https://raw.githubusercontent.com/\(fullName)/\(defaultBranch)/README_CN.md",
-            "https://raw.githubusercontent.com/\(fullName)/\(defaultBranch)/README.md",
-            "https://raw.githubusercontent.com/\(fullName)/\(defaultBranch)/readme.md"
-        ]
+    ) async -> (fileName: String, excerpt: String, fullText: String, isChinese: Bool)? {
+        // 1. 先拉取默认 README（优先 raw.githubusercontent.com，不消耗 REST API 配额）
+        var defaultFileName: String? = nil
+        var defaultRaw: String? = nil
 
-        for rawURLStr in candidates {
-            guard let url = URL(string: rawURLStr) else { continue }
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 8
-            req.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
-               let http = resp as? HTTPURLResponse,
-               (200...299).contains(http.statusCode),
-               let text = String(data: data.prefix(65_536), encoding: .utf8),
-               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let cleaned = ProjectMetadataInspector.cleanMarkdownForPreview(text)
-                let excerpt = ProjectMetadataInspector.buildBriefIntro(from: cleaned)
-                return (excerpt, cleaned)
+        for candidate in ["README.md", "readme.md", "Readme.md"] {
+            if let text = await fetchRawFile(fullName: fullName, defaultBranch: defaultBranch, relativePath: candidate) {
+                defaultFileName = candidate
+                defaultRaw = text
+                break
             }
         }
 
         // 兜底使用 GitHub API /repos/{owner}/{repo}/readme
-        if let apiURL = URL(string: "https://api.github.com/repos/\(fullName)/readme") {
+        if defaultRaw == nil, let apiURL = URL(string: "https://api.github.com/repos/\(fullName)/readme") {
             var req = URLRequest(url: apiURL)
             req.timeoutInterval = 8
             req.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
-            req.setValue("GitRadar/0.3.0", forHTTPHeaderField: "User-Agent")
+            req.setValue("GitRadar/0.4.0", forHTTPHeaderField: "User-Agent")
             if let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 req.setValue("Bearer \(token.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
             }
@@ -403,10 +419,80 @@ enum GitHubStarService {
                (200...299).contains(http.statusCode),
                let text = String(data: data.prefix(65_536), encoding: .utf8),
                !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let cleaned = ProjectMetadataInspector.cleanMarkdownForPreview(text)
-                let excerpt = ProjectMetadataInspector.buildBriefIntro(from: cleaned)
-                return (excerpt, cleaned)
+                defaultFileName = "README.md"
+                defaultRaw = text
             }
+        }
+
+        // 2. 若默认 README 本身已经是中文，直接返回
+        if let raw = defaultRaw, let fileName = defaultFileName {
+            let cleaned = ProjectMetadataInspector.cleanMarkdownForPreview(raw)
+            if ProjectMetadataInspector.isPrimarilyChinese(cleaned) {
+                let excerpt = ProjectMetadataInspector.buildBriefIntro(from: cleaned)
+                return (fileName, excerpt, cleaned, true)
+            }
+        }
+
+        // 3. 默认 README 不是中文时，先检查默认 README 顶部提取到的中文版相对路径链接
+        if let raw = defaultRaw {
+            let linkedPaths = ProjectMetadataInspector.extractChineseReadmeRelativePaths(from: raw)
+            for relPath in linkedPaths.prefix(4) {
+                if let cnRaw = await fetchRawFile(fullName: fullName, defaultBranch: defaultBranch, relativePath: relPath) {
+                    let cnCleaned = ProjectMetadataInspector.cleanMarkdownForPreview(cnRaw)
+                    if ProjectMetadataInspector.isPrimarilyChinese(cnCleaned) {
+                        let excerpt = ProjectMetadataInspector.buildBriefIntro(from: cnCleaned)
+                        return (relPath, excerpt, cnCleaned, true)
+                    }
+                }
+            }
+        }
+
+        // 4. 并发探测常见远程中文 README 路径（按优先级排序，减少串行等待）
+        let remoteChineseCandidates = [
+            "README.zh-CN.md",
+            "README_CN.md",
+            "README_zh.md",
+            "README.zh.md",
+            "README-zh.md",
+            "README_zh-CN.md",
+            "README-CN.md",
+            "docs/README_zh.md",
+            "docs/README.zh-CN.md"
+        ]
+
+        let foundChinese: (String, String)? = await withTaskGroup(of: (Int, String, String?).self) { group in
+            for (idx, path) in remoteChineseCandidates.enumerated() {
+                group.addTask {
+                    let content = await fetchRawFile(fullName: fullName, defaultBranch: defaultBranch, relativePath: path)
+                    return (idx, path, content)
+                }
+            }
+            var hits: [(Int, String, String)] = []
+            for await (idx, path, content) in group {
+                if let content {
+                    hits.append((idx, path, content))
+                }
+            }
+            hits.sort { $0.0 < $1.0 }
+            if let first = hits.first {
+                return (first.1, first.2)
+            }
+            return nil
+        }
+
+        if let (cnPath, cnRaw) = foundChinese {
+            let cnCleaned = ProjectMetadataInspector.cleanMarkdownForPreview(cnRaw)
+            if !cnCleaned.isEmpty {
+                let excerpt = ProjectMetadataInspector.buildBriefIntro(from: cnCleaned)
+                return (cnPath, excerpt, cnCleaned, ProjectMetadataInspector.isPrimarilyChinese(cnCleaned))
+            }
+        }
+
+        // 5. 确实不存在中文版 README，回退返回原默认 README（isChinese = false，后续可由 AI 翻译）
+        if let raw = defaultRaw, let fileName = defaultFileName {
+            let cleaned = ProjectMetadataInspector.cleanMarkdownForPreview(raw)
+            let excerpt = ProjectMetadataInspector.buildBriefIntro(from: cleaned)
+            return (fileName, excerpt, cleaned, false)
         }
 
         return nil
