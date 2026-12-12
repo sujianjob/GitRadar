@@ -1,42 +1,141 @@
-# Design System: GitRadar (macOS Native)
+---
+name: 'GitRadar'
+description: 'Warm minimalist macOS desktop design system for GitRadar — prioritizing editorial breathing room, human-scale typography, and restrained warm-neutral surfaces over generic cold-slate AI styling.'
+title: 'GitRadar'
+version: 2.0.0
+generated: false
+colors:
+  primary: '#b84a14'
+  on-primary: '#ffffff'
+  primary-hover: '#9e3e0f'
+  primary-subtle: '#fdf3ed'
+  secondary: '#1c1b1a'
+  on-secondary: '#ffffff'
+  accent: '#5c5c58'
+  neutral: '#f7f7f5'
+  surface: '#ffffff'
+  on-surface: '#18181b'
+  on-surface-variant: '#5c5c58'
+  surface-dim: '#f7f7f5'
+  surface-container: '#efefeb'
+  background: '#f7f7f5'
+  text-primary: '#18181b'
+  text-secondary: '#5c5c58'
+  text-muted: '#6b6b64'
+  border: '#e6e6e1'
+  outline: '#d4d4ce'
+  border-subtle: '#f0f0ec'
+  error: '#dc2626'
+  success: '#0F7636'
+  warning: '#9A5200'
+  info: '#2563eb'
+typography:
+  display-lg:
+    fontFamily: 'Inter'
+    fontSize: 32px
+    fontWeight: 700
+    lineHeight: 1.2
+  display-lg-mobile:
+    fontFamily: 'Inter'
+    fontSize: 26px
+    fontWeight: 700
+    lineHeight: 1.25
+  headline-lg:
+    fontFamily: 'Inter'
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: 1.3
+  headline-md:
+    fontFamily: 'Inter'
+    fontSize: 18px
+    fontWeight: 600
+    lineHeight: 1.35
+  headline-sm:
+    fontFamily: 'Inter'
+    fontSize: 15px
+    fontWeight: 600
+    lineHeight: 1.4
+  title-lg:
+    fontFamily: 'Inter'
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 1.35
+  body-md:
+    fontFamily: 'Inter'
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.5
+  body-sm:
+    fontFamily: 'Inter'
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 1.45
+  label-sm:
+    fontFamily: 'Inter'
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 1.4
+  code-md:
+    fontFamily: 'JetBrains Mono'
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.45
+rounded:
+  sm: 4px
+  DEFAULT: 6px
+  md: 8px
+  lg: 10px
+  xl: 12px
+  full: 9999px
+spacing:
+  unit: 8px
+  xs: 4px
+  sm: 8px
+  md: 16px
+  lg: 24px
+  xl: 32px
+motion:
+  fast:
+    duration: 150ms
+    timingFunction: ease-out
+  standard:
+    duration: 250ms
+    timingFunction: ease-in-out
+---
 
-## 1. Visual Theme & Atmosphere
-GitRadar is a native macOS desktop application for panoramic Git repository management, remote GitHub Star tracking, and GitHub Ranking discovery. Inspired by **Linear**, **Fork**, and **GitHub Desktop**, the aesthetic is **restrained, utilitarian, high-density, and precision-crafted**. It rejects saturated gradients and flashy neon effects in favor of neutral graphite/slate surfaces, 1px hairline borders, calm Slate Blue accents, and tiny 6px semantic status dots.
+# GitRadar Design System Specification
 
-## 2. Color Palette & Roles
-* **Canvas Background — Cool Window Mist (`#F4F5F7`)**: Main window background, top control header, and inspector header background (macOS `windowBackgroundColor`).
-* **Card & Surface — Pure Crisp White (`#FFFFFF`)**: Repository cards, data tables, README/AI summary body panels, and modal section cards (macOS `controlBackgroundColor`).
-* **Subtle Surface — Whisper Tint (`#EBEEF2`)**: Secondary surface fill for inline tags, branch pills, compact tool buttons, segmented control wells, and table headers (`primary @ 3.5% opacity`).
-* **Hairline Border — Fine Graphite Line (`#E1E4E8`)**: 1px crisp borders separating cards, panels, dividers, and input fields (`primary @ 8% opacity`).
-* **Primary Brand Accent — Slate Steel Blue (`#4075B3`)**: Primary interactive actions ("一键 Clone", "完成", "添加扫描目录", active links, and primary highlights).
-* **Selected Border — Focus Steel Blue (`#457AB8`)**: 1.5px active card selection stroke with subtle 6% tinted fill.
-* **Primary Text — Deep Charcoal (`#1F2328`)**: Repository titles, headings, and primary data values.
-* **Secondary Text — Muted Slate (`#656D76`)**: Subtitles, relative timestamps, descriptions, and metadata labels.
-* **Semantic Status — Forest Green (`#2EA043`)**: Clean working tree, cloned locally status, native Chinese README badge, and completed steps.
-* **Semantic Status — Amber Ochre (`#C69026`)**: Uncommitted changes (dirty), star icons, trending flame badges, and step-2 warning highlights.
-* **Semantic Status — Sync Slate Blue (`#5285C2`)**: Ahead/behind commit counters (`↑2 ↓1`), release version tags (`v0.4.0`), and recent activity indicators.
-* **Semantic Status — Alert Crimson (`#CF222E`)**: Merge conflicts, sync errors, archived badges, and destructive action confirmations.
-* **Semantic Status — Neutral Graphite (`#737D8A`)**: Untracked files, uncloned neutral states, and default secondary indicators.
-* **Avatar Pool — Muted Morandi Graphite Tiles**: Deep slate (`#303D4F`), pine (`#33453D`), warm umber (`#453B33`), dusk violet (`#3D384A`), and titanium (`#3B3D42`) with soft pastel foreground initials/icons.
+## Overview
+A calm, human-crafted macOS desktop interface for managing local Git repositories, remote GitHub Stars, trending projects, and local/remote AI Skills. Designed in **light mode** with warm alabaster navigation chrome (`#f7f7f5`), crisp pure-white workspaces (`#ffffff`), hairline warm-stone dividers (`#e6e6e1`), and a restrained terracotta primary accent (`#b84a14`).
 
-## 3. Typography Rules
-* **Primary UI Font**: System Sans-Serif (`SF Pro Text` / `Inter` / `PingFang SC`), clean and legible at dense desktop sizes (`11px–15px`).
-  * Window & Detail Titles: `15px` Bold
-  * Card Titles & Section Headers: `13px–14px` Semibold
-  * Body & Summaries: `11.5px–12px` Regular with relaxed line height (`1.45`)
-  * Compact Badges & Tool Buttons: `10px–11px` Medium
-* **Technical & Data Font**: Monospace (`SF Mono` / `JetBrains Mono`) strictly used for file paths (`~/AI/GitRadar`), branch names (`main`), commit hashes (`a1b2c3d`), ahead/behind counts (`↑3 ↓1`), star counts (`12.4k`), release tags (`v0.4.0`), and rank badges (`#1`).
+## Colors
+- **Primary CTA**: `#b84a14` (Warm Terracotta) with `#ffffff` text and `#9e3e0f` hover (`#fdf3ed` subtle tint)
+- **Sidebar / Window Chrome**: `#f7f7f5` (Warm Alabaster)
+- **Active Nav / Track**: `#efefeb` (Soft Stone Pill)
+- **Main Content Surface**: `#ffffff` (Crisp White)
+- **Primary Text**: `#18181b` | **Secondary Text**: `#5c5c58` | **Muted Text**: `#6b6b64`
+- **Hairline Borders**: `#e6e6e1` (primary) and `#f0f0ec` (subtle row dividers)
+- **Semantic Status**: Success `#0F7636`, Warning `#9A5200`, Error `#dc2626`, Info `#2563eb`
 
-## 4. Component Stylings
-* **Repository Cards**: Subtly rounded corners (`8px`), flat white surface, `1px` hairline border (no heavy drop shadows), transitioning to `1.5px` Steel Blue border with 6% tint when selected. Structured into 4 clean tiers: Header (36px avatar + name/path + status pill), Metadata Row (branch pill + counters + provider), Single-line Excerpt + Relative Time, and Divider + Footer Tool Bar (`Finder`, `远程主页` / `一键 Clone`, URL).
-* **Buttons**: Compact desktop controls with `5px` rounded corners. Secondary actions use Whisper Tint fill + `1px` hairline border. Primary actions use solid Slate Steel Blue (`#4075B3`) with white text.
-* **Status Pills & Badges**: `4px–5px` rounded rectangles combining a `6px` semantic dot or `9px` SF Symbol icon with crisp tabular text. Ranking badges use Gold (`#D9941F`), Silver (`#73859E`), and Bronze (`#B87042`) soft-tinted badges for Top 1–3.
-* **Segmented Controls**: Recessed Whisper Tint capsule container (`6px–8px` radius) with crisp white active segment and subtle Steel Blue border.
-* **Inputs & Forms**: Native macOS rounded-border text fields (`6px` radius) with monospace styling for paths, URLs, and tokens.
+## Typography
+- **UI Font**: Inter (paired with system CJK fallbacks `"PingFang SC"`, `"Hiragino Sans GB"`, `"Microsoft YaHei"`)
+- **Code / Git Refs Font**: JetBrains Mono (`font-code`)
+- **Human-Scale Hierarchy**:
+  - Page Titles (`headline-lg`): 24px Semibold (`-0.02em` tracking)
+  - Section & Modal Titles (`headline-md`): 18px Semibold
+  - Card & Group Titles (`headline-sm`): 15px Semibold
+  - Primary Body & Table Rows (`body-md`): 14px Regular
+  - Navigation & Controls (`body-sm`): 13px Regular/Medium
+  - Metadata & Badges (`label-sm`): 12px Medium
+  - Monospace Paths & Branches (`code-md`): 12px JetBrains Mono
 
-## 5. Layout Principles
-* **Three-Column Desktop Architecture**:
-  1. **Left Sidebar (`225px` fixed)**: Native macOS sidebar list grouped into 6 collapsible sections (`仓库视图`, `远程 Star 仓库`, `GitHub 排行榜`, `远程平台`, `虚拟分组`, `扫描根目录`) with a pinned bottom status bar showing repository count and settings trigger.
-  2. **Center Workspace (Fluid)**: Top `44px` compact control header (current view title + count badge on left; contextual filters, batch actions, and sort picker on right), optional slim status banner, and scrollable responsive card grid (`310px–460px` adaptive columns, `10px` gap) or dense multi-column data table.
-  3. **Right Detail Inspector (`410px` fixed)**: Vertically split into 3 zones — Top Action Header, Middle AI Summary / Chinese-First README Panel (~42% height with segmented tab toggle), and Bottom Contextual Tabs (`变更 / 提交 / 远程` for local repos, or `Release / 仓库与克隆` for remote repos).
-* **Modal Sheets**: Centered macOS sheets with clean header bar, `1px` divider, structured card tables, and bottom-right action footer (`SettingsSheet` at `940×580`, `TripleConfirmSheet` at `520px` width).
+## Layout & App Shell
+- **Single-Layer macOS Shell**: Traffic lights and sidebar toggle live at the top of the `228px` warm-alabaster sidebar (`#f7f7f5`). No redundant global 44px top toolbar stacked above the page header.
+- **Crisp White Main Canvas**: Main workspace sits on `#ffffff` with generous `px-8 py-6` breathing room, a clean page header (title + 1-line subtitle on the left, search & actions on the right), and borderless/soft-pill filter bars.
+- **Flat Elevation**: Prefer whitespace and `1px` hairline borders (`border-border` / `border-border-subtle`) over drop shadows. Reserve `shadow-xl` only for floating modal dialogs.
+
+## Do's and Don'ts
+- **Do**: Keep cards, table rows, and settings items airy with at most 1–2 metadata cues and 1 primary action per row.
+- **Do**: Use `tabular-nums` for all repository counts, star counts, and timestamps.
+- **Don't**: Stack double headers, overuse bordered pill badges, or use cold slate-blue gradients.
+- **Don't**: Drop below `12px` for readable labels or `13px` for primary navigation and table text.
