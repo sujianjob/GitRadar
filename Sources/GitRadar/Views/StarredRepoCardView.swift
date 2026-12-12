@@ -9,9 +9,9 @@ struct StarredRepoCardView: View {
     @State private var isHovered: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            // MARK: 1. 顶部：头像 + 仓库名/Owner + 右上角 Star 数与状态圆点
-            HStack(alignment: .center, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            // MARK: 1. 顶部：头像 + 仓库名/Owner + 右上角 Star 刻度
+            HStack(alignment: .center, spacing: 12) {
                 ProjectAvatarView(
                     starredRepo: repo,
                     localIconPath: localRepo?.projectIconPath,
@@ -19,10 +19,10 @@ struct StarredRepoCardView: View {
                 )
 
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Text(repo.name)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .font(AppTheme.Typography.sectionTitle)
+                            .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
 
                         if isCloning {
@@ -32,143 +32,114 @@ struct StarredRepoCardView: View {
                     }
 
                     Text(repo.fullName)
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
 
-                // 右上角：状态圆点 + Star 数胶囊
-                HStack(spacing: 5) {
+                // 右上角：状态点 + 等宽 Star 计数（去多余边框胶囊）
+                HStack(spacing: 6) {
                     Circle()
                         .fill(statusDotColor)
-                        .frame(width: 6.5, height: 6.5)
+                        .frame(width: 6, height: 6)
 
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(AppTheme.statusDirty)
+                    HStack(spacing: 4) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AppTheme.statusDirty)
 
-                    Text(repo.formattedStars)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        Text(repo.formattedStars)
+                            .font(AppTheme.Typography.codeMedium)
+                            .monospacedDigit()
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+                    }
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(AppTheme.subtleSurface)
-                )
                 .fixedSize()
             }
 
-            // MARK: 2. 语言、最新 Release 标签、所属账号标签
-            HStack(spacing: 6) {
+            // MARK: 2. 语言、最新 Release、所属账号（去胶囊堆砌）
+            HStack(spacing: 12) {
                 if let lang = repo.language, !lang.isEmpty {
-                    HStack(spacing: 4) {
-                        Image(systemName: repo.techStack.sfSymbol)
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
-                        Text(lang)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(Color.primary.opacity(0.88))
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(AppTheme.subtleSurface)
-                    )
-                    .fixedSize()
+                    Text(lang)
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
 
                 if let tag = repo.latestReleaseTag, !tag.isEmpty {
-                    HStack(spacing: 3) {
-                        Image(systemName: "tag.fill")
-                            .font(.system(size: 8.5))
-                        Text(tag)
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(AppTheme.statusSync)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(AppTheme.statusSync.opacity(0.10))
-                    )
-                    .fixedSize()
+                    Text(tag)
+                        .font(AppTheme.Typography.codeMedium)
+                        .foregroundStyle(AppTheme.statusSync)
+                        .lineLimit(1)
+                        .fixedSize()
                 } else if repo.isArchived {
                     subtleBadge(text: "已归档", dotColor: AppTheme.statusDanger)
                 } else if localRepo != nil {
-                    subtleBadge(text: "本机已克隆", dotColor: AppTheme.statusClean)
+                    subtleBadge(text: "已克隆", dotColor: AppTheme.statusClean)
                 } else if repo.isRecentlyUpdated {
                     subtleBadge(text: "近期活跃", dotColor: AppTheme.statusSync)
                 }
 
                 if let firstTopic = repo.topics.first {
                     Text("#\(firstTopic)")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(AppTheme.subtleSurface)
-                        )
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
 
-                // 显示由哪个 GitHub 账号 Star
                 if !repo.starredByAccounts.isEmpty {
                     let accountsLabel = repo.starredByAccounts.map { "@\($0)" }.joined(separator: " ")
                     Text(accountsLabel)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
                         .fixedSize()
                 }
             }
 
             // MARK: 3. 项目简介单行预览 + 最近更新时间
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if let desc = repo.description?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !desc.isEmpty {
                     Text(desc)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
                 } else if let excerpt = repo.readmeExcerpt?
                     .components(separatedBy: .newlines)
                     .map({ $0.trimmingCharacters(in: .whitespaces) })
                     .first(where: { !$0.isEmpty }) {
                     Text(excerpt)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
                 } else {
                     Text("暂无项目描述")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textMuted)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
 
                 Text(repo.relativePushedTime)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.tertiary)
+                    .font(AppTheme.Typography.code)
+                    .monospacedDigit()
+                    .foregroundStyle(AppTheme.textMuted)
                     .fixedSize()
             }
 
-            Divider()
-                .opacity(0.45)
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
-            // MARK: 4. 底部工具栏：未克隆显示「一键 Clone」，已克隆显示「Finder / IDE」
+            // MARK: 4. 底部工具栏：未克隆显示「Clone」，已克隆显示「Finder / IDE」
             HStack(alignment: .center, spacing: 8) {
                 if let local = localRepo {
                     toolButton(title: "Finder", icon: "folder") {
@@ -185,22 +156,22 @@ struct StarredRepoCardView: View {
                         ExternalLauncher.openInBrowser(urlString: repo.htmlURL)
                     }
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
 
                     HStack(spacing: 4) {
                         Circle()
                             .fill(AppTheme.statusClean)
-                            .frame(width: 5.5, height: 5.5)
+                            .frame(width: 6, height: 6)
                         Text(local.displayPath)
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .font(AppTheme.Typography.code)
+                            .foregroundStyle(AppTheme.textMuted)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     .help("本机路径：\(local.path)")
                 } else {
                     toolButton(
-                        title: isCloning ? "正在 Clone..." : "一键 Clone",
+                        title: isCloning ? "正在 Clone..." : "Clone",
                         icon: "arrow.down.circle",
                         highlight: AppTheme.accent
                     ) {
@@ -212,11 +183,11 @@ struct StarredRepoCardView: View {
                         ExternalLauncher.openInBrowser(urlString: repo.htmlURL)
                     }
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
 
                     Text(repo.htmlURL)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -224,21 +195,29 @@ struct StarredRepoCardView: View {
                 }
             }
         }
-        .padding(13)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isSelected ? AppTheme.selectedBorder.opacity(0.06) : AppTheme.cardBackground)
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
+                .fill(isSelected ? AppTheme.accentSubtle : AppTheme.cardBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
                 .stroke(
                     isSelected ? AppTheme.selectedBorder : (isHovered ? AppTheme.hoverBorder : AppTheme.hairlineBorder),
                     lineWidth: isSelected ? 1.5 : 1
                 )
         )
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .shadow(
+            color: isHovered ? AppTheme.cardHoverShadow : AppTheme.cardShadow,
+            radius: isHovered ? 4 : 2,
+            x: 0,
+            y: isHovered ? 2 : 1
+        )
+        .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
         .onHover { hovering in
-            isHovered = hovering
+            withAnimation(AppTheme.quickMotion) {
+                isHovered = hovering
+            }
         }
         .contextMenu {
             starredContextMenu
@@ -267,16 +246,10 @@ struct StarredRepoCardView: View {
                 .fill(dotColor)
                 .frame(width: 5, height: 5)
             Text(text)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2.5)
-        .background(
-            RoundedRectangle(cornerRadius: 4)
-                .fill(AppTheme.subtleSurface)
-        )
         .fixedSize()
     }
 
@@ -284,22 +257,22 @@ struct StarredRepoCardView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10))
-                    .foregroundStyle(highlight ?? .secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(highlight != nil ? Color.white : AppTheme.textSecondary)
                 Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(highlight ?? Color.primary.opacity(0.85))
+                    .font(AppTheme.Typography.label)
+                    .foregroundStyle(highlight != nil ? Color.white : AppTheme.textPrimary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3.5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(AppTheme.subtleSurface)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(highlight ?? AppTheme.subtleSurface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 4)
-                    .stroke(highlight?.opacity(0.45) ?? AppTheme.hairlineBorder, lineWidth: 0.8)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .stroke(highlight != nil ? Color.clear : AppTheme.hairlineBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -318,7 +291,7 @@ struct StarredRepoCardView: View {
             Button {
                 ExternalLauncher.openInAntigravity(path: local.path)
             } label: {
-                Label("在 Antigravity IDE 中打开", systemImage: "sparkles")
+                Label("在 Antigravity IDE 中打开", systemImage: "terminal")
             }
 
             Button {

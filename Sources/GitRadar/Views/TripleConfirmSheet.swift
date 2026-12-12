@@ -76,80 +76,107 @@ struct TripleConfirmSheet: View {
                 .tint(confirmation.isDestructive ? AppTheme.statusDanger : AppTheme.accent)
             }
         }
-        .padding(18)
-        .frame(width: 420)
+        .padding(20)
+        .frame(width: 440)
+        .background(AppTheme.cardBackground)
     }
 
     // MARK: - 批量操作：三次风险确认弹窗（1/3 -> 2/3 -> 3/3）
     private var tripleConfirmBody: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: confirmation.isDestructive ? "exclamationmark.octagon.fill" : "exclamationmark.shield.fill")
-                    .font(.system(size: 24))
-                    .foregroundStyle(confirmation.isDestructive ? AppTheme.statusDanger : AppTheme.statusDirty)
+        VStack(alignment: .leading, spacing: 0) {
+            // Header
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill((confirmation.isDestructive ? AppTheme.statusDanger : AppTheme.statusDirty).opacity(0.10))
+                        .frame(width: 36, height: 36)
+                    Image(systemName: confirmation.isDestructive ? "exclamationmark.octagon.fill" : "exclamationmark.shield.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(confirmation.isDestructive ? AppTheme.statusDanger : AppTheme.statusDirty)
+                }
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("批量操作三次确认 · \(confirmation.title)")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(AppTheme.Typography.pageTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text("批量操作涉及多个仓库，请依次完成以下 3 步风险确认后执行")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
                 }
                 Spacer()
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .background(AppTheme.cardBackground)
 
-            Divider()
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    Text("作用目标：")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 62, alignment: .leading)
-                    Text(confirmation.targetDescription)
-                        .font(.system(size: 12, weight: .medium))
+            // Body
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text("作用目标")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.textMuted)
+                            .frame(width: 56, alignment: .leading)
+                        Text(confirmation.targetDescription)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("执行命令")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.textMuted)
+                            .frame(width: 56, alignment: .leading)
+                        Text(confirmation.gitCommandPreview)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(AppTheme.cardBackground))
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(AppTheme.subtleBorder, lineWidth: 1))
+                    }
                 }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(AppTheme.canvasBackground))
 
-                HStack(alignment: .top, spacing: 8) {
-                    Text("执行命令：")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 62, alignment: .leading)
-                    Text(confirmation.gitCommandPreview)
-                        .font(.system(size: 11, design: .monospaced))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(AppTheme.subtleSurface))
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(AppTheme.hairlineBorder, lineWidth: 1))
+                VStack(alignment: .leading, spacing: 10) {
+                    riskStepRow(
+                        stepNumber: 1,
+                        title: "第 1 次确认：核对目标范围与执行命令",
+                        detail: confirmation.step1Warning
+                    )
+
+                    riskStepRow(
+                        stepNumber: 2,
+                        title: "第 2 次确认：评估本地代码与分支冲突风险",
+                        detail: confirmation.step2Warning
+                    )
+
+                    riskStepRow(
+                        stepNumber: 3,
+                        title: "第 3 次确认：最终执行授权",
+                        detail: confirmation.step3Warning
+                    )
                 }
             }
+            .padding(24)
+            .background(AppTheme.cardBackground)
 
-            VStack(alignment: .leading, spacing: 8) {
-                riskStepRow(
-                    stepNumber: 1,
-                    title: "第 1 次确认：核对目标范围与执行命令",
-                    detail: confirmation.step1Warning
-                )
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
-                riskStepRow(
-                    stepNumber: 2,
-                    title: "第 2 次确认：评估本地代码与分支冲突风险",
-                    detail: confirmation.step2Warning
-                )
-
-                riskStepRow(
-                    stepNumber: 3,
-                    title: "第 3 次确认：最终执行授权",
-                    detail: confirmation.step3Warning
-                )
-            }
-
-            Divider()
-
+            // Footer
             HStack {
                 Text("当前进度：第 \(currentStep) / 3 次确认")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(currentStep == 3 ? AppTheme.statusDanger : .secondary)
+                    .font(AppTheme.Typography.codeMedium)
+                    .monospacedDigit()
+                    .foregroundStyle(currentStep == 3 ? AppTheme.statusDanger : AppTheme.textSecondary)
 
                 Spacer()
 
@@ -159,7 +186,7 @@ struct TripleConfirmSheet: View {
                 .keyboardShortcut(.cancelAction)
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(AppTheme.quickMotion) {
                         if currentStep < 3 {
                             currentStep += 1
                         } else {
@@ -168,15 +195,18 @@ struct TripleConfirmSheet: View {
                     }
                 } label: {
                     Text(confirmButtonLabel)
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 4)
+                        .font(AppTheme.Typography.bodyMedium)
+                        .padding(.horizontal, 8)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(buttonTint)
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .background(AppTheme.canvasBackground)
         }
-        .padding(20)
-        .frame(width: 520)
+        .frame(width: 540)
+        .background(AppTheme.cardBackground)
     }
 
     private var confirmButtonLabel: String {
@@ -192,12 +222,10 @@ struct TripleConfirmSheet: View {
 
     private var buttonTint: Color {
         switch currentStep {
-        case 1:
+        case 1, 2:
             return AppTheme.accent
-        case 2:
-            return AppTheme.statusDirty
         default:
-            return confirmation.isDestructive ? AppTheme.statusDanger : AppTheme.statusDirty
+            return confirmation.isDestructive ? AppTheme.statusDanger : AppTheme.accent
         }
     }
 
@@ -239,18 +267,18 @@ struct TripleConfirmSheet: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isCurrent ? AppTheme.statusDirty.opacity(0.08) : AppTheme.subtleSurface)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isCurrent ? AppTheme.statusDirty.opacity(0.06) : AppTheme.canvasBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(
-                    isCurrent ? AppTheme.statusDirty.opacity(0.45) : AppTheme.hairlineBorder,
+                    isCurrent ? AppTheme.statusDirty.opacity(0.45) : Color.clear,
                     lineWidth: 1
                 )
         )
-        .opacity(currentStep >= stepNumber ? 1.0 : 0.55)
+        .opacity(currentStep >= stepNumber ? 1.0 : 0.65)
     }
 }

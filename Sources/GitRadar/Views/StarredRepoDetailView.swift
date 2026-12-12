@@ -25,13 +25,14 @@ struct StarredRepoDetailView: View {
             VStack(spacing: 0) {
                 // MARK: 1. 顶部仓库信息与一键 Clone / 打开操作栏
                 headerSection
-                    .padding(.leading, 16)
-                    .padding(.trailing, 20)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
                     .frame(width: geo.size.width)
-                    .background(AppTheme.canvasBackground)
+                    .background(AppTheme.cardBackground)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
                 // MARK: 2. 上方 AI 项目摘要与中文优先 README 区域（占约 42% 高度）
                 ReadmeOverviewSectionView(
@@ -51,26 +52,30 @@ struct StarredRepoDetailView: View {
                 .frame(width: geo.size.width, height: max(220, geo.size.height * 0.42))
                 .background(AppTheme.cardBackground)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
-                // MARK: 3. 下方标签页切换器
-                HStack {
-                    Picker("", selection: $selectedTab) {
-                        Text(repo.latestReleaseTag != nil ? "Release (\(repo.latestReleaseTag!))" : "最新版本动态")
-                            .tag(StarInspectorTab.release)
-                        Text(localRepo != nil ? "本地已克隆" : "仓库与克隆")
-                            .tag(StarInspectorTab.metadata)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                // MARK: 3. 下方标签页切换器（编辑风底线 Tab）
+                HStack(spacing: 20) {
+                    starInspectorTabButton(
+                        title: repo.latestReleaseTag != nil ? "Release (\(repo.latestReleaseTag!))" : "最新版本动态",
+                        tab: .release
+                    )
+                    starInspectorTabButton(
+                        title: localRepo != nil ? "本地已克隆" : "仓库与克隆",
+                        tab: .metadata
+                    )
+                    Spacer()
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 20)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
                 .frame(width: geo.size.width)
-                .background(AppTheme.canvasBackground)
+                .background(AppTheme.cardBackground)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
                 // MARK: 4. 下方详情内容区
                 Group {
@@ -83,11 +88,33 @@ struct StarredRepoDetailView: View {
                 }
                 .frame(width: geo.size.width)
                 .frame(maxHeight: .infinity)
+                .background(AppTheme.cardBackground)
             }
+            .background(AppTheme.cardBackground)
         }
         .task(id: repo.id) {
             await store.hydrateStarredRepoDetailsIfNeeded(repo)
         }
+    }
+
+    private func starInspectorTabButton(title: String, tab: StarInspectorTab) -> some View {
+        let isSelected = selectedTab == tab
+        return Button {
+            withAnimation(AppTheme.quickMotion) {
+                selectedTab = tab
+            }
+        } label: {
+            VStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                Rectangle()
+                    .fill(isSelected ? AppTheme.textPrimary : Color.clear)
+                    .frame(height: 2)
+            }
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 1. 顶部栏
@@ -511,22 +538,22 @@ struct StarredRepoDetailView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(highlightColor ?? .secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(highlightColor != nil ? Color.white : AppTheme.textSecondary)
                 Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(highlightColor ?? Color.primary.opacity(0.88))
+                    .font(AppTheme.Typography.label)
+                    .foregroundStyle(highlightColor != nil ? Color.white : AppTheme.textPrimary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(highlightColor != nil ? highlightColor!.opacity(0.11) : AppTheme.subtleSurface)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(highlightColor ?? AppTheme.subtleSurface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 5)
-                    .stroke(highlightColor?.opacity(0.45) ?? AppTheme.hairlineBorder, lineWidth: 0.8)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .stroke(highlightColor != nil ? Color.clear : AppTheme.hairlineBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

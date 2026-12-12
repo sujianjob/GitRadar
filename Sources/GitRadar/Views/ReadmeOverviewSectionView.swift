@@ -100,9 +100,12 @@ struct ReadmeOverviewSectionView: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     headerBar
-                    Divider()
+                    Rectangle()
+                        .fill(AppTheme.subtleBorder)
+                        .frame(height: 1)
                     contentBody
                 }
+                .background(AppTheme.cardBackground)
             }
         }
         .onChange(of: repoKey) { _, _ in
@@ -129,69 +132,53 @@ struct ReadmeOverviewSectionView: View {
         }
     }
 
-    // MARK: - 顶部栏
+    // MARK: - 顶部栏（编辑风纯文字底线 Tab，去除装饰性星星图标）
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             // 左侧主模式切换：默认「项目摘要」
-            HStack(spacing: 2) {
+            HStack(spacing: 20) {
                 ForEach(PanelTab.allCases, id: \.self) { tab in
                     let isSelected = activeTab == tab
                     Button {
-                        withAnimation(.easeInOut(duration: 0.14)) {
+                        withAnimation(AppTheme.quickMotion) {
                             activeTab = tab
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: tab == .summary ? "sparkles" : "book.pages")
-                                .font(.system(size: 10, weight: .semibold))
+                        VStack(spacing: 8) {
                             Text(tab.rawValue)
-                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                                .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: true)
+
+                            Rectangle()
+                                .fill(isSelected ? AppTheme.textPrimary : Color.clear)
+                                .frame(height: 2)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(isSelected ? AppTheme.cardBackground : Color.clear)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5)
-                                .stroke(isSelected ? AppTheme.selectedBorder.opacity(0.6) : Color.clear, lineWidth: 0.8)
-                        )
-                        .foregroundStyle(isSelected ? .primary : .secondary)
                     }
                     .buttonStyle(.plain)
                     .fixedSize()
                 }
             }
-            .padding(2)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(AppTheme.canvasBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(AppTheme.hairlineBorder, lineWidth: 0.8)
-            )
             .fixedSize()
             .layoutPriority(2)
 
-            // 状态/来源小标签（低优先级，空间紧张时自动省略，不挤压左右按钮）
+            // 状态/来源小标签
             statusBadge
+                .padding(.bottom, 8)
                 .layoutPriority(0)
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 8)
 
             // 右侧操作按钮组
             trailingControls
+                .padding(.bottom, 8)
                 .fixedSize()
                 .layoutPriority(2)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 20)
-        .padding(.vertical, 7)
-        .background(AppTheme.subtleSurface)
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .background(AppTheme.cardBackground)
     }
 
     @ViewBuilder
@@ -338,11 +325,11 @@ struct ReadmeOverviewSectionView: View {
                                 )
                             }
                         } label: {
-                            HStack(spacing: 3) {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 9.5))
-                                Text("AI 翻译")
-                                    .font(.system(size: 10.5, weight: .medium))
+                            HStack(spacing: 4) {
+                                Image(systemName: "character.book.closed")
+                                    .font(.system(size: 11))
+                                Text("翻译中文")
+                                    .font(AppTheme.Typography.label)
                             }
                             .foregroundStyle(AppTheme.accent)
                         }
@@ -360,12 +347,12 @@ struct ReadmeOverviewSectionView: View {
 
                 if canToggleExpand {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withAnimation(AppTheme.quickMotion) {
                             isReadmeExpanded.toggle()
                         }
                     } label: {
                         Text(isReadmeExpanded ? "收起简介" : "展开全文")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(AppTheme.Typography.label)
                             .foregroundStyle(AppTheme.accent)
                     }
                     .buttonStyle(.plain)
@@ -398,16 +385,15 @@ struct ReadmeOverviewSectionView: View {
     // MARK: - 主体内容区
     private var contentBody: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 if activeTab == .summary {
                     summaryContent
                 } else {
                     readmeContent
                 }
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 20)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -418,9 +404,9 @@ struct ReadmeOverviewSectionView: View {
         if let summary = cachedSummary {
             VStack(alignment: .leading, spacing: 8) {
                 Text(summary)
-                    .font(.system(size: 12))
-                    .lineSpacing(4.5)
-                    .foregroundStyle(Color.primary.opacity(0.9))
+                    .font(AppTheme.Typography.body)
+                    .lineSpacing(6)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -468,17 +454,18 @@ struct ReadmeOverviewSectionView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 12))
+                    HStack(spacing: 8) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 13))
                             .foregroundStyle(AppTheme.accent)
-                        Text("配置 AI 接口后自动生成中文项目摘要")
-                            .font(.system(size: 12, weight: .semibold))
+                        Text("配置 AI 接口以生成项目摘要")
+                            .font(AppTheme.Typography.bodyMedium)
+                            .foregroundStyle(AppTheme.textPrimary)
                     }
-                    Text("支持 DeepSeek、OpenAI、通义千问、硅基流动、本地 Ollama 等 OpenAI 兼容接口。配置后将自动总结项目核心价值，并在查看英文 README 时按需翻译。")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(3)
+                    Text("支持 DeepSeek、OpenAI、通义千问、硅基流动及本地 Ollama 等 OpenAI 兼容接口，配置后自动总结项目核心价值并按需翻译英文 README。")
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineSpacing(5)
 
                     HStack(spacing: 8) {
                         Button("前往 AI 助手设置...") {
@@ -658,9 +645,9 @@ struct ReadmeOverviewSectionView: View {
         if let content = isReadmeExpanded ? displayedReadmeFull : (displayedReadmeExcerpt ?? displayedReadmeFull),
            !content.isEmpty {
             Text(content)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Color.primary.opacity(0.86))
-                .lineSpacing(3.5)
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(AppTheme.textPrimary)
+                .lineSpacing(5.5)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if isHydrating {

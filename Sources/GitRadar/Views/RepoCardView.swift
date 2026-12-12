@@ -8,21 +8,21 @@ struct RepoCardView: View {
     @State private var isHovered: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            // MARK: 1. 顶部：真实项目图标 + 仓库名称 + 状态圆点
-            HStack(alignment: .center, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            // MARK: 1. 顶部：项目图标 + 仓库名称 + 静默状态点
+            HStack(alignment: .center, spacing: 12) {
                 ProjectAvatarView(repo: repo, size: 36)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Text(repo.name)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .font(AppTheme.Typography.sectionTitle)
+                            .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
 
                         if repo.isFavorite {
                             Image(systemName: "star.fill")
-                                .font(.system(size: 10))
+                                .font(.system(size: 11))
                                 .foregroundStyle(AppTheme.statusDirty)
                         }
 
@@ -33,53 +33,51 @@ struct RepoCardView: View {
                     }
 
                     Text(repo.displayPath)
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
 
-                // 克制的状态指示器（6px 状态圆点 + 文字）
-                HStack(spacing: 5) {
+                // 签名细节：6px 实心状态点 + 语义色短标签（去胶囊框）
+                HStack(spacing: 4) {
                     Circle()
                         .fill(repo.healthState.color)
-                        .frame(width: 6.5, height: 6.5)
+                        .frame(width: 6, height: 6)
                     Text(repo.healthState.rawValue)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(repo.isDirty || repo.conflictCount > 0 ? repo.healthState.color : .secondary)
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(repo.isDirty || repo.conflictCount > 0 ? repo.healthState.color : AppTheme.textSecondary)
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(AppTheme.subtleSurface)
-                )
                 .fixedSize()
             }
 
-            // MARK: 2. 分支、领先/落后计数与工作区改动统计
-            HStack(spacing: 6) {
+            // MARK: 2. 签名刻度行：等宽分支 + 同步计数 + 工作区改动（去多余胶囊堆砌）
+            HStack(spacing: 12) {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.triangle.branch")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(AppTheme.textMuted)
                     Text(repo.currentBranch)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Color.primary.opacity(0.88))
+                        .font(AppTheme.Typography.codeMedium)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2.5)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
                 .background(
-                    RoundedRectangle(cornerRadius: 4)
+                    RoundedRectangle(cornerRadius: AppTheme.tagRadius, style: .continuous)
                         .fill(AppTheme.subtleSurface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: AppTheme.tagRadius, style: .continuous)
+                        .stroke(AppTheme.subtleBorder, lineWidth: 1)
                 )
 
                 if repo.aheadCount > 0 || repo.behindCount > 0 {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         if repo.aheadCount > 0 {
                             Text("↑\(repo.aheadCount)")
                                 .foregroundStyle(AppTheme.statusSync)
@@ -89,13 +87,8 @@ struct RepoCardView: View {
                                 .foregroundStyle(AppTheme.statusSync)
                         }
                     }
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(AppTheme.subtleSurface)
-                    )
+                    .font(AppTheme.Typography.codeMedium)
+                    .monospacedDigit()
                     .fixedSize()
                 }
 
@@ -109,51 +102,53 @@ struct RepoCardView: View {
                     subtleCountTag(text: "未跟踪 \(repo.untrackedCount)", dotColor: AppTheme.statusNeutral)
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
 
                 Text(repo.primaryProvider.rawValue)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(1)
                     .fixedSize()
             }
 
             // MARK: 3. 项目简介单行预览 或 最后一次提交信息
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if let excerpt = repo.readmeExcerpt,
                    let firstMeaningfulLine = excerpt
                        .components(separatedBy: .newlines)
                        .map({ $0.trimmingCharacters(in: .whitespaces) })
                        .first(where: { !$0.isEmpty && $0.lowercased() != repo.name.lowercased() }) {
                     Text(firstMeaningfulLine)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
                 } else if let msg = repo.lastCommitMessage {
                     Text(msg)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
                 } else {
                     Text("暂无提交记录")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textMuted)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
 
                 if let rel = repo.lastCommitRelativeTime {
                     Text(rel)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.tertiary)
+                        .font(AppTheme.Typography.code)
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.textMuted)
                         .fixedSize()
                 }
             }
 
-            Divider()
-                .opacity(0.45)
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
-            // MARK: 4. 底部工具栏（左侧 Finder 与远程主页，右下角显示完整仓库地址）
+            // MARK: 4. 底部工具栏
             HStack(alignment: .center, spacing: 8) {
                 toolButton(title: "Finder", icon: "folder") {
                     ExternalLauncher.openInFinder(path: repo.path)
@@ -165,20 +160,20 @@ struct RepoCardView: View {
                     }
                 }
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 8)
 
                 if let fullRepoAddress = repo.primaryWebURL ?? repo.remotes.first?.fetchURL {
                     Text(fullRepoAddress)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .help(fullRepoAddress)
                 } else {
                     Text(repo.path)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.tertiary)
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -186,21 +181,29 @@ struct RepoCardView: View {
                 }
             }
         }
-        .padding(13)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isSelected ? AppTheme.selectedBorder.opacity(0.06) : AppTheme.cardBackground)
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
+                .fill(isSelected ? AppTheme.accentSubtle : AppTheme.cardBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
                 .stroke(
                     isSelected ? AppTheme.selectedBorder : (isHovered ? AppTheme.hoverBorder : AppTheme.hairlineBorder),
                     lineWidth: isSelected ? 1.5 : 1
                 )
         )
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .shadow(
+            color: isHovered ? AppTheme.cardHoverShadow : AppTheme.cardShadow,
+            radius: isHovered ? 4 : 2,
+            x: 0,
+            y: isHovered ? 2 : 1
+        )
+        .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
         .onHover { hovering in
-            isHovered = hovering
+            withAnimation(AppTheme.quickMotion) {
+                isHovered = hovering
+            }
         }
         .contextMenu {
             repoContextMenu
@@ -213,16 +216,11 @@ struct RepoCardView: View {
                 .fill(dotColor)
                 .frame(width: 5, height: 5)
             Text(text)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(AppTheme.Typography.caption)
+                .monospacedDigit()
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2.5)
-        .background(
-            RoundedRectangle(cornerRadius: 4)
-                .fill(AppTheme.subtleSurface)
-        )
         .fixedSize()
     }
 
@@ -230,22 +228,22 @@ struct RepoCardView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10))
-                    .foregroundStyle(highlight ?? .secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(highlight != nil ? Color.white : AppTheme.textSecondary)
                 Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(highlight ?? Color.primary.opacity(0.85))
+                    .font(AppTheme.Typography.label)
+                    .foregroundStyle(highlight != nil ? Color.white : AppTheme.textPrimary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3.5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(AppTheme.subtleSurface)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(highlight ?? AppTheme.subtleSurface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 4)
-                    .stroke(highlight?.opacity(0.45) ?? AppTheme.hairlineBorder, lineWidth: 0.8)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .stroke(highlight != nil ? Color.clear : AppTheme.hairlineBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -282,7 +280,7 @@ struct RepoCardView: View {
         Button {
             ExternalLauncher.openInAntigravity(path: repo.path)
         } label: {
-            Label("在 Antigravity IDE 中打开", systemImage: "sparkles")
+            Label("在 Antigravity IDE 中打开", systemImage: "terminal")
         }
 
         Button {

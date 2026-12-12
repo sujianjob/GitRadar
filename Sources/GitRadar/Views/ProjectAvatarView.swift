@@ -48,7 +48,7 @@ struct ProjectAvatarView: View {
                             .stroke(AppTheme.hairlineBorder, lineWidth: 1)
                     )
             } else {
-                // 2. 无图标文件时：按项目名称 Hash + 技术栈生成独一无二的专属徽标
+                // 2. 无图标文件时：按项目名称 Hash + 技术栈生成暖极简专属徽标
                 let palette = AppTheme.palette(for: name)
                 ZStack {
                     RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
@@ -56,11 +56,11 @@ struct ProjectAvatarView: View {
                         .frame(width: size, height: size)
                         .overlay(
                             RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                                .stroke(palette.fg.opacity(0.22), lineWidth: 1)
+                                .stroke(palette.fg.opacity(0.18), lineWidth: 1)
                         )
 
                     Text(monogram)
-                        .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                        .font(.system(size: size * 0.36, weight: .semibold, design: .rounded))
                         .foregroundStyle(palette.fg)
                 }
             }
@@ -68,19 +68,19 @@ struct ProjectAvatarView: View {
             // 右下角微型技术栈角标（清晰区分 Swift / Python / TS / Go / Rust 等不同项目类型）
             if size >= 32 {
                 Text(techStack.shortTag)
-                    .font(.system(size: max(7, size * 0.19), weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 3)
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .padding(.horizontal, 4)
                     .padding(.vertical, 1)
                     .background(
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color(nsColor: .windowBackgroundColor))
+                        RoundedRectangle(cornerRadius: AppTheme.tagRadius, style: .continuous)
+                            .fill(AppTheme.cardBackground)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 3)
+                        RoundedRectangle(cornerRadius: AppTheme.tagRadius, style: .continuous)
                             .stroke(AppTheme.hairlineBorder, lineWidth: 0.8)
                     )
-                    .foregroundStyle(.secondary)
-                    .offset(x: 3, y: 3)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .offset(x: 2, y: 2)
             }
         }
         .frame(width: size, height: size)

@@ -27,69 +27,52 @@ struct SettingsSheetView: View {
     @State private var autoFetchModelsTask: Task<Void, Never>? = nil
 
     private let availableIcons = [
-        "folder", "sparkles", "briefcase", "wrench.and.screwdriver",
+        "folder", "bookmark", "briefcase", "wrench.and.screwdriver",
         "globe", "cpu", "terminal", "cube.box", "bolt", "star"
     ]
     private let availableColors = ["blue", "purple", "orange", "green", "pink", "teal", "indigo", "red"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // MARK: 1. 顶部导航栏：标题 + 居中胶囊 Tab 栏 + 完成按钮（全单行不换行）
-            HStack(spacing: 14) {
-                HStack(spacing: 7) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                    Text("偏好设置")
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
-                }
-                .fixedSize()
+            // MARK: 1. 顶部导航栏：标题 + 极简无框 Tab 栏 + 深炭黑完成按钮
+            HStack(spacing: 16) {
+                Text("偏好设置")
+                    .font(AppTheme.Typography.pageTitle)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(1)
+                    .fixedSize()
 
                 Spacer(minLength: 8)
 
-                // 顶部 Tab 切换器
-                HStack(spacing: 3) {
+                // 顶部 Tab 切换器（4px 栅格无外框胶囊）
+                HStack(spacing: 4) {
                     ForEach(SettingsTab.allCases) { tab in
                         let isSelected = store.selectedSettingsTab == tab
                         Button {
-                            withAnimation(.easeInOut(duration: 0.14)) {
+                            withAnimation(AppTheme.quickMotion) {
                                 store.selectedSettingsTab = tab
                             }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: 4) {
                                 Image(systemName: tab.sfSymbol)
-                                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                                    .font(.system(size: 12, weight: isSelected ? .medium : .regular))
                                 Text(tab.rawValue)
-                                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
                                     .lineLimit(1)
                             }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5.5)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
                             .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(isSelected ? AppTheme.cardBackground : Color.clear)
+                                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                                    .fill(isSelected ? AppTheme.canvasBackground : Color.clear)
                             )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .stroke(isSelected ? AppTheme.selectedBorder.opacity(0.65) : Color.clear, lineWidth: 1)
-                            )
-                            .foregroundStyle(isSelected ? .primary : .secondary)
-                            .contentShape(RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                            .contentShape(RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .fixedSize(horizontal: true, vertical: true)
                     }
                 }
-                .padding(3)
-                .background(
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(AppTheme.subtleSurface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
-                )
                 .fixedSize()
 
                 Spacer(minLength: 8)
@@ -99,16 +82,18 @@ struct SettingsSheetView: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(AppTheme.accent)
+                .tint(AppTheme.secondaryInk)
                 .controlSize(.small)
                 .fixedSize()
                 .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(AppTheme.canvasBackground)
+            .background(AppTheme.cardBackground)
 
-            Divider()
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
             // MARK: 2. 主体内容区（统一留白与精致卡片表格布局）
             Group {
@@ -788,13 +773,13 @@ struct SettingsSheetView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // 1. 总开关与功能说明卡片
                 HStack(spacing: 12) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 16, weight: .semibold))
+                    Image(systemName: "cpu")
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(AppTheme.accent)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 36, height: 36)
                         .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(AppTheme.accent.opacity(0.12))
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(AppTheme.accentSubtle)
                         )
 
                     VStack(alignment: .leading, spacing: 3) {
@@ -1600,7 +1585,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.1"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息

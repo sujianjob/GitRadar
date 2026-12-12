@@ -8,22 +8,25 @@ struct FilterRulesSheetView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Text("过滤管理")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(AppTheme.Typography.pageTitle)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Button("完成") {
                     store.saveConfig()
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(AppTheme.accent)
+                .tint(AppTheme.secondaryInk)
                 .controlSize(.small)
                 .fixedSize()
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(AppTheme.canvasBackground)
+            .background(AppTheme.cardBackground)
 
-            Divider()
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
             FilterRulesContentView(store: store)
                 .background(AppTheme.canvasBackground)
@@ -107,7 +110,7 @@ struct FilterRulesContentView: View {
                 filteredTablesSection
             }
         }
-        .padding(18)
+        .padding(20)
     }
 
     // MARK: - Tab 1: 未过滤（选择要过滤的域名 / 组织 / 仓库）

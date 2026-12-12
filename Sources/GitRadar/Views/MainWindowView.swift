@@ -51,7 +51,7 @@ struct MainWindowView: View {
         .toolbar {
             mainToolbar
         }
-        .searchable(text: $store.searchText, placement: .toolbar, prompt: "搜索仓库、路径、分支、README 简介...")
+        .searchable(text: $store.searchText, placement: .toolbar, prompt: "搜索仓库、分支或路径")
         .sheet(isPresented: $store.showSettingsSheet) {
             SettingsSheetView(store: store)
         }
@@ -81,36 +81,44 @@ struct MainWindowView: View {
     // MARK: - 主看板内容
     private var dashboardContent: some View {
         VStack(spacing: 0) {
-            // 1. 借鉴 Linear / Fork 风格的紧凑状态分段过滤条 + 批量操作与排序
+            // 1. 顶部主工作区标题与操作条（4px 栅格对齐）
             topControlHeader
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(AppTheme.canvasBackground)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(AppTheme.cardBackground)
 
-            Divider()
+            Rectangle()
+                .fill(AppTheme.subtleBorder)
+                .frame(height: 1)
 
             // 2. 状态反馈横幅
             if let banner = store.statusBannerMessage {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(store.statusBannerIsError ? AppTheme.statusDanger : AppTheme.statusClean)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 6, height: 6)
                     Text(banner)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                     Spacer()
                     Button {
                         store.statusBannerMessage = nil
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .background(AppTheme.subtleSurface)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                .background(store.statusBannerIsError ? AppTheme.statusDanger.opacity(0.06) : AppTheme.accentSubtle)
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(AppTheme.subtleBorder)
+                        .frame(height: 1)
+                }
             }
 
             // 3. 仓库列表主体（卡片网格 or 表格视图，自动切换本地仓库、远程 Star 仓库与 GitHub 排行榜）
@@ -155,13 +163,10 @@ struct MainWindowView: View {
     private var topControlHeader: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: currentFilterIcon)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
                     Text(currentFilterTitle)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .font(AppTheme.Typography.pageTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
                     let displayCount: Int = {
                         if store.selectedFilter.isStarredSection {
                             return store.filteredStarredRepositories.count
@@ -172,24 +177,15 @@ struct MainWindowView: View {
                         }
                     }()
                     Text("\(displayCount)")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            Capsule()
-                                .fill(AppTheme.subtleSurface)
-                        )
-                        .overlay(
-                            Capsule()
-                                .stroke(AppTheme.hairlineBorder, lineWidth: 1)
-                        )
+                        .font(AppTheme.Typography.code)
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.textMuted)
 
                     if store.selectedFilter.isRankingSection,
                        let entry = store.currentRankingEntry {
                         Text("· \(StarredRepository.formatRelativeDate(entry.fetchedAt))更新")
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.tertiary)
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textMuted)
                             .lineLimit(1)
                     }
                 }
@@ -482,7 +478,7 @@ struct MainWindowView: View {
         case .starredAll:
             return "star.circle"
         case .starredRecentUpdated:
-            return "sparkles"
+            return "clock"
         case .starredCloned:
             return "checkmark.circle"
         case .starredAccount:
@@ -506,8 +502,8 @@ struct MainWindowView: View {
     private var gridRepositoriesView: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 310, maximum: 460), spacing: 10)],
-                spacing: 10
+                columns: [GridItem(.adaptive(minimum: 320, maximum: 480), spacing: 16)],
+                spacing: 16
             ) {
                 ForEach(store.filteredRepositories) { repo in
                     RepoCardView(
@@ -524,8 +520,9 @@ struct MainWindowView: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(20)
         }
+        .background(AppTheme.canvasBackground)
     }
 
     // MARK: - 视图模式 2：紧凑表格视图（带真实项目图标）
@@ -644,7 +641,7 @@ struct MainWindowView: View {
                 Button {
                     ExternalLauncher.openInAntigravity(path: repo.path)
                 } label: {
-                    Label("在 Antigravity IDE 中打开", systemImage: "sparkles")
+                    Label("在 Antigravity IDE 中打开", systemImage: "terminal")
                 }
 
                 Button {
@@ -668,8 +665,8 @@ struct MainWindowView: View {
     private var starredGridRepositoriesView: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 310, maximum: 460), spacing: 10)],
-                spacing: 10
+                columns: [GridItem(.adaptive(minimum: 320, maximum: 480), spacing: 16)],
+                spacing: 16
             ) {
                 ForEach(store.filteredStarredRepositories) { repo in
                     StarredRepoCardView(
@@ -687,8 +684,9 @@ struct MainWindowView: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(20)
         }
+        .background(AppTheme.canvasBackground)
     }
 
     // MARK: - 远程 Star 视图模式 2：紧凑表格视图
@@ -814,8 +812,8 @@ struct MainWindowView: View {
     private var rankingGridRepositoriesView: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 310, maximum: 460), spacing: 10)],
-                spacing: 10
+                columns: [GridItem(.adaptive(minimum: 320, maximum: 480), spacing: 16)],
+                spacing: 16
             ) {
                 ForEach(store.filteredRankedRepositories) { repo in
                     RankedRepoCardView(
@@ -834,8 +832,9 @@ struct MainWindowView: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(20)
         }
+        .background(AppTheme.canvasBackground)
     }
 
     // MARK: - GitHub 排行榜视图模式 2：紧凑表格视图
@@ -1130,6 +1129,7 @@ struct MainWindowView: View {
                         Label("添加扫描目录...", systemImage: "folder.badge.plus")
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
 
                     Button {
                         store.addQuickDirectory("~/AI")
@@ -1193,7 +1193,7 @@ struct MainWindowView: View {
             }
 
             Button {
-                withAnimation {
+                withAnimation(AppTheme.quickMotion) {
                     store.showDetailInspector.toggle()
                 }
             } label: {

@@ -44,7 +44,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .directories: return "folder"
         case .githubStars: return "star.circle"
-        case .ai: return "sparkles"
+        case .ai: return "cpu"
         case .filter: return "line.3.horizontal.decrease.circle"
         case .groups: return "tag"
         case .gitAndCache: return "slider.horizontal.3"

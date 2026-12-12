@@ -18,9 +18,10 @@ struct GitRadarApp: App {
     @StateObject private var store = RadarStore()
 
     var body: some Scene {
-        WindowGroup("GitRadar — 全平台本地 Git 仓库全景管理") {
+        WindowGroup("GitRadar") {
             MainWindowView(store: store)
                 .frame(minWidth: 1020, idealWidth: 1280, minHeight: 660, idealHeight: 800)
+                .tint(AppTheme.accent)
         }
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {

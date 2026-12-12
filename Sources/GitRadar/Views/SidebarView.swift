@@ -14,7 +14,7 @@ struct SidebarView: View {
     @State private var accountTokenTestSuccess: Bool = false
 
     private let availableIcons = [
-        "folder", "sparkles", "briefcase", "wrench.and.screwdriver",
+        "folder", "bookmark", "briefcase", "wrench.and.screwdriver",
         "globe", "cpu", "terminal", "cube.box", "bolt", "star"
     ]
     private let availableColors = ["blue", "purple", "orange", "green", "pink", "teal", "indigo", "red"]
@@ -72,7 +72,7 @@ struct SidebarView: View {
                 sidebarRow(
                     filter: .starredRecentUpdated,
                     title: "近期版本更新",
-                    icon: "sparkles",
+                    icon: "clock",
                     dotColor: store.starredRecentUpdatedCount > 0 ? AppTheme.statusSync : nil,
                     count: store.starredRecentUpdatedCount
                 )
@@ -320,28 +320,32 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(AppTheme.canvasBackground)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
                 HStack(spacing: 8) {
                     if store.isScanning {
                         ProgressView()
                             .controlSize(.mini)
                         Text("正在扫描仓库...")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.textMuted)
                     } else {
                         Circle()
                             .fill(AppTheme.statusClean)
                             .frame(width: 6, height: 6)
                         if store.excludedRepositories.isEmpty {
                             Text("已显示 \(store.visibleRepositories.count) 个仓库")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.textMuted)
                         } else {
                             Text("显示 \(store.visibleRepositories.count) · 已过滤 \(store.excludedRepositories.count)")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.textMuted)
                         }
                     }
                     Spacer()
@@ -349,15 +353,15 @@ struct SidebarView: View {
                         store.showSettingsSheet = true
                     } label: {
                         Image(systemName: "gearshape")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .buttonStyle(.plain)
                     .help("偏好设置与执行日志")
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(.bar)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(AppTheme.canvasBackground)
             }
         }
         .sheet(isPresented: $store.showNewGroupSheet) {
@@ -380,18 +384,19 @@ struct SidebarView: View {
         NavigationLink(value: filter) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(AppTheme.textMuted)
                     .frame(width: 16)
 
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 12.5))
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 9.5, design: .monospaced))
-                            .foregroundStyle(.tertiary)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(AppTheme.textMuted)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -407,10 +412,12 @@ struct SidebarView: View {
 
                 if count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(AppTheme.Typography.code)
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.textMuted)
                 }
             }
+            .padding(.vertical, 2)
         }
     }
 
@@ -482,12 +489,14 @@ struct SidebarView: View {
                     store.showNewGroupSheet = false
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(AppTheme.accent)
                 .disabled(newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(.top, 4)
         }
-        .padding(20)
-        .frame(width: 360)
+        .padding(24)
+        .frame(width: 380)
+        .background(AppTheme.cardBackground)
     }
 
     private var addGitHubAccountSheet: some View {
@@ -629,8 +638,9 @@ struct SidebarView: View {
             }
             .padding(.top, 4)
         }
-        .padding(20)
-        .frame(width: 420)
+        .padding(24)
+        .frame(width: 440)
+        .background(AppTheme.cardBackground)
         .onAppear {
             accountTokenTestMessage = nil
             isTestingAccountToken = false

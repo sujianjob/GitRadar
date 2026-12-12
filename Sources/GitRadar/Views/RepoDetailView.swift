@@ -22,15 +22,16 @@ struct RepoDetailView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
-                // MARK: 1. 顶部仓库信息与右上角操作栏（带充足右边距）
+                // MARK: 1. 顶部仓库信息与右上角操作栏（4px 栅格）
                 headerSection
-                    .padding(.leading, 16)
-                    .padding(.trailing, 20)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
                     .frame(width: geo.size.width)
-                    .background(AppTheme.canvasBackground)
+                    .background(AppTheme.cardBackground)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
                 // MARK: 2. 上方 AI 项目摘要与中文优先 README 区域（占右侧栏约 42% 高度）
                 ReadmeOverviewSectionView(
@@ -50,25 +51,25 @@ struct RepoDetailView: View {
                 .frame(width: geo.size.width, height: max(220, geo.size.height * 0.42))
                 .background(AppTheme.cardBackground)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
-                // MARK: 3. 下方标签页切换器（带充足右边距）
-                HStack {
-                    Picker("", selection: $selectedTab) {
-                        Text("变更 (\(repo.changedFiles.count))").tag(InspectorTab.changes)
-                        Text("提交 (\(repo.recentCommits.count))").tag(InspectorTab.commits)
-                        Text("远程 (\(repo.remotes.count))").tag(InspectorTab.remotes)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                // MARK: 3. 下方标签页切换器（编辑风底线 Tab）
+                HStack(spacing: 20) {
+                    inspectorTabButton(title: "变更 \(repo.changedFiles.count)", tab: .changes)
+                    inspectorTabButton(title: "提交 \(repo.recentCommits.count)", tab: .commits)
+                    inspectorTabButton(title: "远程 \(repo.remotes.count)", tab: .remotes)
+                    Spacer()
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 20)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
                 .frame(width: geo.size.width)
-                .background(AppTheme.canvasBackground)
+                .background(AppTheme.cardBackground)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
                 // MARK: 4. 下方列表内容
                 Group {
@@ -83,8 +84,31 @@ struct RepoDetailView: View {
                 }
                 .frame(width: geo.size.width)
                 .frame(maxHeight: .infinity)
+                .background(AppTheme.cardBackground)
             }
+            .background(AppTheme.cardBackground)
         }
+    }
+
+    private func inspectorTabButton(title: String, tab: InspectorTab) -> some View {
+        let isSelected = selectedTab == tab
+        return Button {
+            withAnimation(AppTheme.quickMotion) {
+                selectedTab = tab
+            }
+        } label: {
+            VStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                Rectangle()
+                    .fill(isSelected ? AppTheme.textPrimary : Color.clear)
+                    .frame(height: 2)
+            }
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 1. 头部：右上角放置 Fetch / Pull / Push 按钮，第二行放置 Finder / 远程主页 / 分支
@@ -276,24 +300,25 @@ struct RepoDetailView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 3.5) {
+            HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(highlightColor ?? .secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(highlightColor != nil ? Color.white : AppTheme.textSecondary)
                 Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(highlightColor ?? Color.primary.opacity(0.88))
+                    .font(AppTheme.Typography.label)
+                    .monospacedDigit()
+                    .foregroundStyle(highlightColor != nil ? Color.white : AppTheme.textPrimary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(AppTheme.subtleSurface)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(highlightColor ?? AppTheme.subtleSurface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 5)
-                    .stroke(highlightColor?.opacity(0.45) ?? AppTheme.hairlineBorder, lineWidth: 1)
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .stroke(highlightColor != nil ? Color.clear : AppTheme.hairlineBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -318,11 +343,11 @@ struct RepoDetailView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // 快速提交栏（带充足右边距）
+                // 快速提交栏（暖灰圆角容器）
                 HStack(spacing: 6) {
                     TextField("输入提交信息 (Commit Message)...", text: $commitMessage)
                         .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 12))
 
                     compactActionButton(
                         title: "提交",
@@ -343,6 +368,7 @@ struct RepoDetailView: View {
                         compactActionButton(
                             title: "提交并 Push",
                             icon: "arrow.up.circle",
+                            highlightColor: AppTheme.secondaryInk,
                             disabled: commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy
                         ) {
                             store.requestCommitAllChanges(
@@ -355,12 +381,22 @@ struct RepoDetailView: View {
                         }
                     }
                 }
-                .padding(.leading, 14)
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(AppTheme.canvasBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(AppTheme.subtleBorder, lineWidth: 1)
+                )
+                .padding(.leading, 16)
                 .padding(.trailing, 20)
-                .padding(.vertical, 8)
-                .background(AppTheme.subtleSurface)
+                .padding(.vertical, 10)
 
-                Divider()
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
                 List(repo.changedFiles) { file in
                     HStack(spacing: 8) {
@@ -402,6 +438,8 @@ struct RepoDetailView: View {
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background(AppTheme.cardBackground)
             }
         }
     }
@@ -463,6 +501,8 @@ struct RepoDetailView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppTheme.cardBackground)
     }
 
     // MARK: - 3C. 远程仓库与分支列表
@@ -560,5 +600,7 @@ struct RepoDetailView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppTheme.cardBackground)
     }
 }

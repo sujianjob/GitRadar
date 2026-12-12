@@ -432,7 +432,7 @@ enum GitHubRankingBoard: String, Codable, CaseIterable, Identifiable, Hashable, 
         switch self {
         case .trending: return "flame.fill"
         case .breakout: return "bolt.horizontal.circle.fill"
-        case .aiAgent: return "sparkles"
+        case .aiAgent: return "cpu"
         case .allTime: return "trophy.fill"
         }
     }
