@@ -1,0 +1,455 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitRadar - 全部远程 Star 仓库视图</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="285e21c64b1e0cc7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#b84a14',
+        'on-primary': '#ffffff',
+        'primary-hover': '#9e3e0f',
+        'primary-subtle': '#fdf3ed',
+        'secondary': '#1c1b1a',
+        'on-secondary': '#ffffff',
+        'accent': '#5c5c58',
+        'neutral': '#f7f7f5',
+        'surface': '#ffffff',
+        'on-surface': '#18181b',
+        'on-surface-variant': '#5c5c58',
+        'surface-dim': '#f7f7f5',
+        'surface-container': '#efefeb',
+        'background': '#f7f7f5',
+        'text-primary': '#18181b',
+        'text-secondary': '#5c5c58',
+        'text-muted': '#6b6b64',
+        'border': '#e6e6e1',
+        'outline': '#d4d4ce',
+        'border-subtle': '#f0f0ec',
+        'error': '#dc2626',
+        'success': '#0F7636',
+        'warning': '#9A5200',
+        'info': '#2563eb',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '1.2', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '1.3', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '1.35', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '1.4', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '1.35', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '1.45', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '1.4', fontWeight: '500' }],
+        'code-md': ['12px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'fast': '150ms',
+        'standard': '250ms',
+      },
+      transitionTimingFunction: {
+        'fast': 'ease-out',
+        'standard': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  </style>
+</head>
+<body class="bg-surface text-text-primary font-body antialiased selection:bg-primary/15 selection:text-primary">
+
+  <div class="min-h-screen w-full flex bg-surface">
+
+    <!-- 1. Left Sidebar -->
+    <aside class="w-52 shrink-0 bg-background border-r border-border-subtle flex flex-col justify-between select-none min-h-screen">
+      <div>
+        <div class="h-12 px-4 flex items-center justify-between">
+          <svg width="52" height="12" viewBox="0 0 52 12" fill="none" aria-hidden="true">
+            <circle cx="6" cy="6" r="5.5" fill="#FF5F56" stroke="#E0443E" stroke-width="0.5"></circle>
+            <circle cx="24" cy="6" r="5.5" fill="#FFBD2E" stroke="#DEA123" stroke-width="0.5"></circle>
+            <circle cx="42" cy="6" r="5.5" fill="#27C93F" stroke="#1AAB29" stroke-width="0.5"></circle>
+          </svg>
+          <span class="font-headline text-label-sm font-semibold text-text-secondary tracking-tight">GitRadar</span>
+        </div>
+
+        <nav class="px-3 pt-2 flex flex-col gap-4" aria-label="主导航">
+          <div>
+            <div class="px-2.5 pb-1.5 font-label text-label-sm text-text-muted">仓库视图</div>
+            <div class="flex flex-col gap-0.5">
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">folder_copy</span><span>全部本地仓库</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">28</span>
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <div class="px-2.5 pb-1.5 font-label text-label-sm text-text-muted">远程 Star 仓库</div>
+            <div class="flex flex-col gap-0.5">
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface-container text-text-primary font-label text-body-sm font-medium">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-primary">stars</span><span>全部远程 Star</span></span>
+                <span class="font-label text-label-sm text-text-secondary tabular-nums">142</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">new_releases</span><span>近期版本更新</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">18</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">laptop_mac</span><span>本机已克隆</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">12</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">person</span><span>@sujianjob</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">96</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">group</span><span>@team-ai</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">46</span>
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <div class="px-2.5 pb-1.5 font-label text-label-sm text-text-muted">GitHub 排行榜</div>
+            <div class="flex flex-col gap-0.5">
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">trending_up</span><span>Trending 热榜</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">30</span>
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <div class="px-2.5 pb-1.5 font-label text-label-sm text-text-muted">Skill 管理</div>
+            <div class="flex flex-col gap-0.5">
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">deployed_code</span><span>本地 Skill</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">14</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-label text-body-sm transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-text-muted">cloud_download</span><span>远程 Skill</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">36</span>
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <div class="px-2.5 pb-1.5 font-label text-label-sm text-text-muted">扫描目录</div>
+            <div class="flex flex-col gap-0.5">
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-code text-code-md transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-text-muted">folder</span><span>~/AI</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">16</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface-container/60 hover:text-text-primary font-code text-code-md transition-colors">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-text-muted">folder</span><span>~/Projects</span></span>
+                <span class="font-label text-label-sm text-text-muted tabular-nums">12</span>
+              </a>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <div class="px-4 py-3 border-t border-border-subtle flex items-center justify-between">
+        <div class="flex items-center gap-2 font-label text-label-sm text-text-muted">
+          <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+          <span>已同步 142 个 Star</span>
+        </div>
+        <button type="button" class="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-surface-container transition-colors" title="偏好设置">
+          <span class="material-symbols-outlined text-[16px]">settings</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. Center Workspace: Card Grid + List Switcher -->
+    <main class="flex-1 min-w-0 bg-surface border-r border-border-subtle flex flex-col min-h-screen">
+      <header class="h-12 px-5 border-b border-border-subtle flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <h1 class="font-headline text-headline-sm text-text-primary whitespace-nowrap">全部远程 Star</h1>
+          <span class="font-label text-label-sm text-text-muted tabular-nums">142</span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <label class="flex items-center gap-2 h-7 w-44 px-2.5 bg-background rounded-md border border-transparent focus-within:border-outline focus-within:bg-surface transition-colors">
+            <span class="material-symbols-outlined text-[14px] text-text-muted">search</span>
+            <input type="text" placeholder="搜索 Star 仓库..." class="w-full bg-transparent border-none p-0 font-body text-label-sm text-text-primary placeholder:text-text-muted focus:ring-0 focus:outline-none">
+            <kbd class="font-code text-label-sm text-text-muted shrink-0">⌘K</kbd>
+          </label>
+
+          <!-- Card / List Switcher -->
+          <div class="flex items-center gap-0.5 bg-background p-0.5 rounded-md shrink-0" role="tablist" aria-label="视图切换">
+            <button id="view-card-btn" type="button" role="tab" aria-selected="true" class="h-6 px-2 rounded bg-surface text-text-primary font-label text-label-sm font-medium flex items-center gap-1 whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span class="material-symbols-outlined text-[14px]">grid_view</span>
+              <span>卡片</span>
+            </button>
+            <button id="view-list-btn" type="button" role="tab" aria-selected="false" class="h-6 px-2 rounded text-text-secondary hover:text-text-primary font-label text-label-sm flex items-center gap-1 whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span class="material-symbols-outlined text-[14px]">view_agenda</span>
+              <span>列表</span>
+            </button>
+          </div>
+
+          <button type="button" class="h-7 px-3 rounded-md bg-primary hover:bg-primary-hover text-on-primary font-label text-label-sm font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[14px]">sync</span>
+            <span>同步 Star</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="px-5 pt-2.5 pb-2 border-b border-border-subtle flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-4 font-label text-label-sm">
+          <button type="button" class="pb-1.5 border-b-2 border-text-primary text-text-primary font-medium whitespace-nowrap">全部 142</button>
+          <button type="button" class="pb-1.5 border-b-2 border-transparent text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">@sujianjob 96</button>
+          <button type="button" class="pb-1.5 border-b-2 border-transparent text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">@team-ai 46</button>
+          <button type="button" class="pb-1.5 border-b-2 border-transparent text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">已克隆 12</button>
+        </div>
+        <button type="button" class="pb-1.5 font-label text-label-sm text-text-secondary hover:text-text-primary flex items-center gap-1 whitespace-nowrap shrink-0">+ 添加账号</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 bg-background">
+        <!-- Card Grid View (Default) -->
+        <div id="cards-container" class="grid grid-cols-2 gap-4 items-stretch">
+          <article class="bg-surface border border-primary/45 ring-2 ring-primary/10 rounded-xl p-4 shadow-[0_2px_8px_rgba(24,24,27,0.05)] flex flex-col justify-between gap-3.5 cursor-pointer transition-all">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-primary-subtle border border-primary/15 text-primary font-headline text-label-sm font-semibold flex items-center justify-center shrink-0 mt-0.5">D</div>
+                  <div class="min-w-0">
+                    <h2 class="font-headline text-body-md font-semibold text-text-primary truncate">dify</h2>
+                    <p class="font-code text-code-md text-text-muted truncate mt-0.5">langgenius/dify · v1.1.0</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-background border border-border-subtle font-label text-label-sm text-text-primary font-medium tabular-nums shrink-0">★ 89.2k</span>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary line-clamp-1">开源的大语言模型应用开发平台，支持可视化工作流</p>
+            </div>
+            <div class="pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 font-label text-label-sm text-text-muted">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-info"></span><span>TypeScript</span></span>
+              <button type="button" class="h-6 px-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary font-medium whitespace-nowrap transition-colors">一键 Clone</button>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border hover:border-outline rounded-xl p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:shadow-[0_4px_12px_rgba(24,24,27,0.06)] flex flex-col justify-between gap-3.5 cursor-pointer transition-all">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-background border border-border-subtle text-text-secondary font-headline text-label-sm font-semibold flex items-center justify-center shrink-0 mt-0.5">O</div>
+                  <div class="min-w-0">
+                    <h2 class="font-headline text-body-md font-semibold text-text-primary truncate">ollama</h2>
+                    <p class="font-code text-code-md text-text-muted truncate mt-0.5">ollama/ollama · v0.5.7</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-background border border-border-subtle font-label text-label-sm text-text-primary font-medium tabular-nums shrink-0">★ 124.5k</span>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary line-clamp-1">在本地快速启动并运行 Llama 3、DeepSeek 等开源大模型</p>
+            </div>
+            <div class="pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 font-label text-label-sm">
+              <span class="flex items-center gap-1.5 text-success"><span class="w-1.5 h-1.5 rounded-full bg-success"></span><span>已克隆</span></span>
+              <span class="text-text-secondary whitespace-nowrap">Finder · VS Code</span>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border hover:border-outline rounded-xl p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:shadow-[0_4px_12px_rgba(24,24,27,0.06)] flex flex-col justify-between gap-3.5 cursor-pointer transition-all">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-background border border-border-subtle text-text-secondary font-headline text-label-sm font-semibold flex items-center justify-center shrink-0 mt-0.5">B</div>
+                  <div class="min-w-0">
+                    <h2 class="font-headline text-body-md font-semibold text-text-primary truncate">browser-use</h2>
+                    <p class="font-code text-code-md text-text-muted truncate mt-0.5">browser-use/browser-use · v0.1.40</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-background border border-border-subtle font-label text-label-sm text-text-primary font-medium tabular-nums shrink-0">★ 38.6k</span>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary line-clamp-1">让 AI Agent 能够像人类一样自然地控制浏览器</p>
+            </div>
+            <div class="pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 font-label text-label-sm text-text-muted">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-warning"></span><span>Python</span></span>
+              <button type="button" class="h-6 px-2.5 rounded bg-background hover:bg-surface-container border border-border-subtle text-text-primary font-medium whitespace-nowrap transition-colors">一键 Clone</button>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border hover:border-outline rounded-xl p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:shadow-[0_4px_12px_rgba(24,24,27,0.06)] flex flex-col justify-between gap-3.5 cursor-pointer transition-all">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-background border border-border-subtle text-text-secondary font-headline text-label-sm font-semibold flex items-center justify-center shrink-0 mt-0.5">E</div>
+                  <div class="min-w-0">
+                    <h2 class="font-headline text-body-md font-semibold text-text-primary truncate">excalidraw</h2>
+                    <p class="font-code text-code-md text-text-muted truncate mt-0.5">excalidraw/excalidraw · v0.18.0</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-background border border-border-subtle font-label text-label-sm text-text-primary font-medium tabular-nums shrink-0">★ 94.1k</span>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary line-clamp-1">手绘风格的开源虚拟白板工具，支持多人实时协作</p>
+            </div>
+            <div class="pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 font-label text-label-sm">
+              <span class="flex items-center gap-1.5 text-success"><span class="w-1.5 h-1.5 rounded-full bg-success"></span><span>已克隆</span></span>
+              <span class="text-text-secondary whitespace-nowrap">Finder · VS Code</span>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border hover:border-outline rounded-xl p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:shadow-[0_4px_12px_rgba(24,24,27,0.06)] flex flex-col justify-between gap-3.5 cursor-pointer transition-all">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-background border border-border-subtle text-text-secondary font-headline text-label-sm font-semibold flex items-center justify-center shrink-0 mt-0.5">R</div>
+                  <div class="min-w-0">
+                    <h2 class="font-headline text-body-md font-semibold text-text-primary truncate">raycast-extensions</h2>
+                    <p class="font-code text-code-md text-text-muted truncate mt-0.5">raycast/extensions · v1.92.0</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-background border border-border-subtle font-label text-label-sm text-text-primary font-medium tabular-nums shrink-0">★ 18.9k</span>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary line-clamp-1">Raycast 官方与社区扩展插件集合，涵盖各类效率工作流</p>
+            </div>
+            <div class="pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 font-label text-label-sm text-text-muted">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-info"></span><span>TypeScript</span></span>
+              <button type="button" class="h-6 px-2.5 rounded bg-background hover:bg-surface-container border border-border-subtle text-text-primary font-medium whitespace-nowrap transition-colors">一键 Clone</button>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border hover:border-outline rounded-xl p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:shadow-[0_4px_12px_rgba(24,24,27,0.06)] flex flex-col justify-between gap-3.5 cursor-pointer transition-all">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-background border border-border-subtle text-text-secondary font-headline text-label-sm font-semibold flex items-center justify-center shrink-0 mt-0.5">L</div>
+                  <div class="min-w-0">
+                    <h2 class="font-headline text-body-md font-semibold text-text-primary truncate">langchain</h2>
+                    <p class="font-code text-code-md text-text-muted truncate mt-0.5">langchain-ai/langchain · v0.3.18</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-background border border-border-subtle font-label text-label-sm text-text-primary font-medium tabular-nums shrink-0">★ 102.3k</span>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary line-clamp-1">用于构建上下文感知与推理型大语言模型应用的开发框架</p>
+            </div>
+            <div class="pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 font-label text-label-sm text-text-muted">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-warning"></span><span>Python</span></span>
+              <button type="button" class="h-6 px-2.5 rounded bg-background hover:bg-surface-container border border-border-subtle text-text-primary font-medium whitespace-nowrap transition-colors">一键 Clone</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- Compact List View (Hidden by default) -->
+        <div id="list-container" class="hidden flex-col bg-surface border border-border rounded-xl divide-y divide-border-subtle shadow-[0_1px_2px_rgba(24,24,27,0.04)] overflow-hidden">
+          <div class="py-3 px-4 bg-primary-subtle/40 flex items-center justify-between gap-3 cursor-pointer">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2"><span class="font-headline text-body-md font-semibold text-text-primary">dify</span><span class="font-code text-code-md text-text-muted">langgenius/dify · v1.1.0</span></div>
+              <p class="font-body text-body-sm text-text-secondary truncate mt-0.5">开源的大语言模型应用开发平台，支持可视化工作流</p>
+            </div>
+            <span class="font-label text-label-sm text-text-primary tabular-nums shrink-0">★ 89.2k</span>
+          </div>
+          <div class="py-3 px-4 hover:bg-background/60 flex items-center justify-between gap-3 cursor-pointer transition-colors">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2"><span class="font-headline text-body-md font-semibold text-text-primary">ollama</span><span class="font-code text-code-md text-text-muted">ollama/ollama · v0.5.7</span></div>
+              <p class="font-body text-body-sm text-text-secondary truncate mt-0.5">在本地快速启动并运行 Llama 3、DeepSeek 等开源大模型</p>
+            </div>
+            <span class="font-label text-label-sm text-text-primary tabular-nums shrink-0">★ 124.5k</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 3. Right Editorial Detail Inspector -->
+    <aside class="w-96 shrink-0 bg-surface flex flex-col min-h-screen">
+      <div class="h-12 px-6 border-b border-border-subtle flex items-center justify-between gap-2 shrink-0">
+        <span class="font-code text-code-md text-text-muted truncate">langgenius/dify</span>
+        <button type="button" class="h-7 px-3 rounded-md bg-primary hover:bg-primary-hover text-on-primary font-label text-label-sm font-medium flex items-center gap-1 whitespace-nowrap transition-colors">
+          <span class="material-symbols-outlined text-[14px]">download</span>
+          <span>一键 Clone</span>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-headline text-headline-md text-text-primary">dify</h2>
+            <span class="px-2 py-0.5 rounded bg-background font-code text-code-md text-text-secondary">v1.1.0</span>
+          </div>
+          <p class="font-label text-label-sm text-text-muted tabular-nums">★ 89.2k · Fork 13.4k</p>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <div class="flex items-center justify-between border-b border-border-subtle">
+            <div class="flex items-center gap-4">
+              <button type="button" class="pb-2 border-b-2 border-text-primary font-label text-body-sm font-medium text-text-primary">AI 摘要</button>
+              <button type="button" class="pb-2 border-b-2 border-transparent font-label text-body-sm text-text-muted hover:text-text-primary">README</button>
+            </div>
+            <button type="button" class="pb-2 font-label text-label-sm text-text-muted hover:text-text-primary">重新生成</button>
+          </div>
+          <ul class="flex flex-col gap-1.5 pt-1 font-body text-body-sm text-text-secondary leading-relaxed">
+            <li>• <strong class="font-medium text-text-primary">可视化工作流：</strong>通过拖拽式画布构建 Prompt 链。</li>
+            <li>• <strong class="font-medium text-text-primary">内置 RAG 管道：</strong>支持 PDF、Markdown 解析检索。</li>
+            <li>• <strong class="font-medium text-text-primary">统一模型管理：</strong>兼容 OpenAI、DeepSeek 与 Ollama。</li>
+          </ul>
+        </div>
+
+        <div class="bg-background rounded-xl p-4 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-body-sm font-semibold text-text-primary">Dify v1.1.0 多模态工作流</span>
+            <span class="font-label text-label-sm text-text-muted">2天前</span>
+          </div>
+          <p class="font-body text-body-sm text-text-secondary leading-relaxed">新增多模态图像与音频输入节点，优化 RAG 知识库分段检索性能。</p>
+          <a href="#" class="font-label text-label-sm text-primary hover:underline pt-1 inline-flex items-center gap-1">在 GitHub 查看完整 Release ↗</a>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    const cardBtn = document.getElementById('view-card-btn');
+    const listBtn = document.getElementById('view-list-btn');
+    const cardsBox = document.getElementById('cards-container');
+    const listBox = document.getElementById('list-container');
+    cardBtn.addEventListener('click', () => {
+      cardsBox.classList.remove('hidden'); cardsBox.classList.add('grid');
+      listBox.classList.add('hidden'); listBox.classList.remove('flex');
+      cardBtn.className = 'h-6 px-2 rounded bg-surface text-text-primary font-label text-label-sm font-medium flex items-center gap-1 whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+      listBtn.className = 'h-6 px-2 rounded text-text-secondary hover:text-text-primary font-label text-label-sm flex items-center gap-1 whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+    });
+    listBtn.addEventListener('click', () => {
+      cardsBox.classList.add('hidden'); cardsBox.classList.remove('grid');
+      listBox.classList.remove('hidden'); listBox.classList.add('flex');
+      listBtn.className = 'h-6 px-2 rounded bg-surface text-text-primary font-label text-label-sm font-medium flex items-center gap-1 whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+      cardBtn.className = 'h-6 px-2 rounded text-text-secondary hover:text-text-primary font-label text-label-sm flex items-center gap-1 whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+    });
+  </script>
+
+</body></html>

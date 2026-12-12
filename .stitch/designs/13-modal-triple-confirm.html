@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitRadar - 批量操作三次确认弹窗</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="285e21c64b1e0cc7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#b84a14',
+        'on-primary': '#ffffff',
+        'primary-hover': '#9e3e0f',
+        'primary-subtle': '#fdf3ed',
+        'secondary': '#1c1b1a',
+        'on-secondary': '#ffffff',
+        'accent': '#5c5c58',
+        'neutral': '#f7f7f5',
+        'surface': '#ffffff',
+        'on-surface': '#18181b',
+        'on-surface-variant': '#5c5c58',
+        'surface-dim': '#f7f7f5',
+        'surface-container': '#efefeb',
+        'background': '#f7f7f5',
+        'text-primary': '#18181b',
+        'text-secondary': '#5c5c58',
+        'text-muted': '#6b6b64',
+        'border': '#e6e6e1',
+        'outline': '#d4d4ce',
+        'border-subtle': '#f0f0ec',
+        'error': '#dc2626',
+        'success': '#0F7636',
+        'warning': '#9A5200',
+        'info': '#2563eb',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '1.2', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '1.3', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '1.35', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '1.4', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '1.35', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '1.45', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '1.4', fontWeight: '500' }],
+        'code-md': ['12px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'fast': '150ms',
+        'standard': '250ms',
+      },
+      transitionTimingFunction: {
+        'fast': 'ease-out',
+        'standard': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+  </style>
+</head>
+<body class="bg-surface text-text-primary font-body antialiased selection:bg-primary/15 selection:text-primary">
+
+  <div class="relative min-h-screen w-full flex bg-surface overflow-hidden">
+    <!-- Dimmed Master-Detail Background -->
+    <aside class="w-56 shrink-0 bg-background border-r border-border-subtle flex flex-col justify-between opacity-35 pointer-events-none select-none min-h-screen">
+      <div>
+        <div class="h-12 px-4 flex items-center justify-between">
+          <svg width="52" height="12" viewBox="0 0 52 12" fill="none" aria-hidden="true">
+            <circle cx="6" cy="6" r="5.5" fill="#FF5F56"></circle>
+            <circle cx="24" cy="6" r="5.5" fill="#FFBD2E"></circle>
+            <circle cx="42" cy="6" r="5.5" fill="#27C93F"></circle>
+          </svg>
+          <span class="font-headline text-label-sm font-semibold text-text-secondary">GitRadar</span>
+        </div>
+        <div class="px-3 pt-2 flex flex-col gap-1">
+          <div class="px-2.5 py-1.5 rounded-md bg-surface-container font-label text-body-sm font-medium text-text-primary">全部仓库</div>
+          <div class="px-2.5 py-1.5 rounded-md font-label text-body-sm text-text-secondary">未提交改动</div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-border-subtle font-label text-label-sm text-text-muted">已同步 28 个仓库</div>
+    </aside>
+
+    <div class="flex-1 flex bg-surface opacity-35 pointer-events-none select-none min-h-screen">
+      <div class="w-80 border-r border-border-subtle p-4 flex flex-col gap-3">
+        <div class="h-8 bg-background rounded-md"></div>
+        <div class="p-3 rounded-lg bg-background/70 flex flex-col gap-1.5">
+          <div class="font-headline text-body-md font-semibold">GitRadar</div>
+          <div class="font-code text-code-md text-text-muted">~/AI/GitRadar</div>
+        </div>
+        <div class="p-3 rounded-lg flex flex-col gap-1.5">
+          <div class="font-headline text-body-md font-semibold">deepseek-harness</div>
+          <div class="font-code text-code-md text-text-muted">~/AI/deepseek-harness</div>
+        </div>
+      </div>
+      <div class="flex-1 p-10">
+        <div class="h-8 w-48 bg-background rounded-md"></div>
+      </div>
+    </div>
+
+    <!-- Modal Overlay -->
+    <div class="fixed inset-0 bg-secondary/25 flex items-center justify-center p-6 z-50">
+      <section aria-labelledby="modal-title" aria-modal="true" role="dialog" class="w-[540px] max-w-full bg-surface border border-border-subtle rounded-2xl shadow-2xl overflow-hidden">
+        <!-- Header -->
+        <div class="px-7 py-6 border-b border-border-subtle flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-lg bg-warning/10 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-warning text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">gpp_maybe</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h1 id="modal-title" class="font-headline text-headline-md text-text-primary tracking-tight">批量操作三次确认 · 批量 Pull 落后仓库</h1>
+            <p class="font-body text-body-sm text-text-secondary mt-1">批量操作涉及多个仓库，请依次完成以下 3 步风险确认后执行。</p>
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div class="p-7 flex flex-col gap-5">
+          <div class="bg-background rounded-xl p-4 flex flex-col gap-2.5">
+            <div class="flex items-baseline gap-3">
+              <span class="font-label text-label-sm text-text-muted shrink-0 w-16">作用目标</span>
+              <span class="font-body text-body-sm text-text-primary font-medium">共 5 个落后于远程的本地仓库 (GitRadar, deepseek-harness, open-webui 等)</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="font-label text-label-sm text-text-muted shrink-0 w-16">执行命令</span>
+              <code class="font-code text-code-md text-text-primary bg-surface px-2.5 py-1 rounded">git pull --rebase --autostash</code>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5" id="verification-steps">
+            <div id="step-1" class="rounded-xl bg-background/60 p-4 flex items-start gap-3">
+              <div class="w-5 h-5 rounded-full bg-success text-on-primary flex items-center justify-center shrink-0 mt-0.5">
+                <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 700;">check</span>
+              </div>
+              <div class="min-w-0">
+                <div class="font-headline text-body-sm font-semibold text-text-primary">第 1 次确认：核对目标范围与执行命令</div>
+                <p class="font-body text-body-sm text-text-secondary mt-0.5">将依次对 5 个本地仓库执行远程拉取更新，请确认目标列表无误。</p>
+              </div>
+            </div>
+
+            <div id="step-2" class="rounded-xl border border-warning/50 bg-warning/5 p-4 flex items-start gap-3">
+              <div id="step-2-badge" class="w-5 h-5 rounded-full bg-warning text-on-primary font-label text-label-sm font-bold flex items-center justify-center shrink-0 mt-0.5">2</div>
+              <div class="min-w-0">
+                <div class="font-headline text-body-sm font-semibold text-text-primary">第 2 次确认：评估本地代码与分支冲突风险</div>
+                <p class="font-body text-body-sm text-text-secondary mt-0.5">若本地存在未提交修改，autostash 可能在 rebase 恢复阶段触发冲突，需手动解决。</p>
+              </div>
+            </div>
+
+            <div id="step-3" class="rounded-xl bg-background/60 p-4 flex items-start gap-3">
+              <div id="step-3-badge" class="w-5 h-5 rounded-full bg-surface-container text-text-primary font-label text-label-sm font-bold flex items-center justify-center shrink-0 mt-0.5">3</div>
+              <div class="min-w-0">
+                <div class="font-headline text-body-sm font-semibold text-text-secondary">第 3 次确认：最终执行授权</div>
+                <p class="font-body text-body-sm text-text-secondary mt-0.5">确认后将立即并发执行批量 Git Pull，执行日志将记录在偏好设置中。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-7 py-4 bg-background/70 border-t border-border-subtle flex items-center justify-between gap-2">
+          <div id="progress-indicator" class="font-code text-code-md text-text-secondary tabular-nums">当前进度：第 2 / 3 次确认</div>
+          <div class="flex items-center gap-2">
+            <button id="cancel-btn" type="button" class="h-8 px-4 hover:bg-surface-container rounded-md font-label text-body-sm font-medium text-text-secondary hover:text-text-primary transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">取消</button>
+            <button id="confirm-btn" type="button" class="h-8 px-4 bg-primary hover:bg-primary-hover rounded-md font-label text-body-sm font-medium text-on-primary transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">第 2/3 次确认：已知晓潜在风险 →</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let currentStep = 2;
+      const confirmBtn = document.getElementById('confirm-btn');
+      const cancelBtn = document.getElementById('cancel-btn');
+      const progressIndicator = document.getElementById('progress-indicator');
+      const step2 = document.getElementById('step-2');
+      const step2Badge = document.getElementById('step-2-badge');
+      const step3 = document.getElementById('step-3');
+      const step3Badge = document.getElementById('step-3-badge');
+
+      confirmBtn.addEventListener('click', function () {
+        if (currentStep === 2) {
+          currentStep = 3;
+          step2.className = 'rounded-xl bg-background/60 p-4 flex items-start gap-3';
+          step2Badge.className = 'w-5 h-5 rounded-full bg-success text-on-primary flex items-center justify-center shrink-0 mt-0.5';
+          step2Badge.innerHTML = '<span class="material-symbols-outlined text-[13px]" style="font-variation-settings: \'FILL\' 1, \'wght\' 700;">check</span>';
+
+          step3.className = 'rounded-xl border border-warning/50 bg-warning/5 p-4 flex items-start gap-3';
+          step3Badge.className = 'w-5 h-5 rounded-full bg-warning text-on-primary font-label text-label-sm font-bold flex items-center justify-center shrink-0 mt-0.5';
+
+          progressIndicator.textContent = '当前进度：第 3 / 3 次确认';
+          confirmBtn.textContent = '第 3/3 次确认：立即执行批量 Pull →';
+        } else if (currentStep === 3) {
+          progressIndicator.textContent = '正在并发执行批量 Pull (5 个仓库)...';
+          confirmBtn.disabled = true;
+          confirmBtn.classList.add('opacity-75', 'cursor-not-allowed');
+          confirmBtn.textContent = '执行中...';
+        }
+      });
+
+      cancelBtn.addEventListener('click', function () {
+        currentStep = 2;
+        step2.className = 'rounded-xl border border-warning/50 bg-warning/5 p-4 flex items-start gap-3';
+        step2Badge.className = 'w-5 h-5 rounded-full bg-warning text-on-primary font-label text-label-sm font-bold flex items-center justify-center shrink-0 mt-0.5';
+        step2Badge.textContent = '2';
+
+        step3.className = 'rounded-xl bg-background/60 p-4 flex items-start gap-3';
+        step3Badge.className = 'w-5 h-5 rounded-full bg-surface-container text-text-primary font-label text-label-sm font-bold flex items-center justify-center shrink-0 mt-0.5';
+
+        progressIndicator.textContent = '当前进度：第 2 / 3 次确认';
+        confirmBtn.disabled = false;
+        confirmBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+        confirmBtn.textContent = '第 2/3 次确认：已知晓潜在风险 →';
+      });
+    })();
+  </script>
+
+</body></html>

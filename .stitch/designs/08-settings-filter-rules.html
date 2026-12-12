@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitRadar - 偏好设置 (过滤管理)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="285e21c64b1e0cc7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#b84a14',
+        'on-primary': '#ffffff',
+        'primary-hover': '#9e3e0f',
+        'primary-subtle': '#fdf3ed',
+        'secondary': '#1c1b1a',
+        'on-secondary': '#ffffff',
+        'accent': '#5c5c58',
+        'neutral': '#f7f7f5',
+        'surface': '#ffffff',
+        'on-surface': '#18181b',
+        'on-surface-variant': '#5c5c58',
+        'surface-dim': '#f7f7f5',
+        'surface-container': '#efefeb',
+        'background': '#f7f7f5',
+        'text-primary': '#18181b',
+        'text-secondary': '#5c5c58',
+        'text-muted': '#6b6b64',
+        'border': '#e6e6e1',
+        'outline': '#d4d4ce',
+        'border-subtle': '#f0f0ec',
+        'error': '#dc2626',
+        'success': '#0F7636',
+        'warning': '#9A5200',
+        'info': '#2563eb',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '1.2', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '1.3', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '1.35', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '1.4', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '1.35', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '1.45', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '1.4', fontWeight: '500' }],
+        'code-md': ['12px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'fast': '150ms',
+        'standard': '250ms',
+      },
+      transitionTimingFunction: {
+        'fast': 'ease-out',
+        'standard': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  </style>
+</head>
+<body class="bg-surface text-text-primary font-body antialiased selection:bg-primary/15 selection:text-primary">
+  <div class="relative min-h-screen w-full flex bg-surface overflow-hidden">
+    <aside class="w-56 shrink-0 bg-background border-r border-border-subtle flex flex-col justify-between opacity-35 pointer-events-none select-none min-h-screen">
+      <div>
+        <div class="h-12 px-4 flex items-center justify-between">
+          <svg width="52" height="12" viewBox="0 0 52 12" fill="none" aria-hidden="true">
+            <circle cx="6" cy="6" r="5.5" fill="#FF5F56"></circle><circle cx="24" cy="6" r="5.5" fill="#FFBD2E"></circle><circle cx="42" cy="6" r="5.5" fill="#27C93F"></circle>
+          </svg>
+          <span class="font-headline text-label-sm font-semibold text-text-secondary">GitRadar</span>
+        </div>
+        <div class="px-3 pt-2 flex flex-col gap-1">
+          <div class="px-2.5 py-1.5 rounded-md bg-surface-container font-label text-body-sm font-medium text-text-primary">全部仓库</div>
+          <div class="px-2.5 py-1.5 rounded-md font-label text-body-sm text-text-secondary">全部远程 Star</div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-border-subtle font-label text-label-sm text-text-muted">已同步 28 个仓库</div>
+    </aside>
+    <div class="flex-1 flex bg-surface opacity-35 pointer-events-none select-none min-h-screen">
+      <div class="w-80 border-r border-border-subtle p-4 flex flex-col gap-3"><div class="h-8 bg-background rounded-md"></div></div>
+      <div class="flex-1 p-10"><div class="h-8 w-48 bg-background rounded-md"></div></div>
+    </div>
+
+    <!-- Preferences Sheet -->
+    <div class="fixed inset-0 bg-secondary/25 flex items-center justify-center p-6 z-50">
+      <section aria-labelledby="pref-title" aria-modal="true" role="dialog" class="w-[880px] max-w-full bg-surface border border-border-subtle rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <header class="h-14 px-6 border-b border-border-subtle flex items-center justify-between gap-4 shrink-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-text-secondary">tune</span>
+            <h1 id="pref-title" class="font-headline text-body-md font-semibold text-text-primary">偏好设置</h1>
+          </div>
+          <nav aria-label="偏好设置选项卡" class="flex items-center gap-1 overflow-x-auto">
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">扫描目录</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">远程 Star</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">AI 助手</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm bg-background text-text-primary font-medium whitespace-nowrap">过滤管理</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">分组管理</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">Git 与缓存</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">执行日志</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">关于我们</button>
+          </nav>
+          <button type="button" class="h-8 px-4 rounded-md bg-secondary hover:bg-text-primary/85 text-on-secondary font-label text-label-sm font-medium shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">完成</button>
+        </header>
+
+        <div class="p-7 flex flex-col gap-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-border-subtle">
+            <div class="flex items-center gap-4 font-label text-body-sm" role="tablist">
+              <button id="seg-unfiltered" role="tab" aria-selected="true" type="button" class="pb-1.5 border-b-2 border-text-primary text-text-primary font-medium tabular-nums">未过滤 (28)</button>
+              <button id="seg-filtered" role="tab" aria-selected="false" type="button" class="pb-1.5 border-b-2 border-transparent text-text-muted hover:text-text-primary tabular-nums transition-colors">已过滤 (3)</button>
+            </div>
+            <div class="flex items-center gap-2 flex-1 justify-end max-w-md">
+              <input id="filter-input" type="text" placeholder="输入域名 / 组织 / 仓库关键字，如 gitea.xxx.com" class="flex-1 h-9 px-3 bg-background border border-transparent focus:border-outline focus:bg-surface rounded-md font-code text-code-md text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">
+              <button id="add-filter-btn" type="button" class="h-9 px-4 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">+ 添加过滤</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="grid grid-cols-[110px_1fr_110px_120px] items-center pb-2.5 border-b border-border-subtle font-label text-label-sm text-text-muted">
+              <div>类型</div>
+              <div>域名 / 组织 / 仓库标识</div>
+              <div>包含仓库数</div>
+              <div class="text-right">操作</div>
+            </div>
+            <div id="entities-table-body" class="divide-y divide-border-subtle/60"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const unfilteredData = [
+      { id: 1, type: "远程域名", identifier: "github.com", subtext: "", count: "20 个仓库" },
+      { id: 2, type: "远程域名", identifier: "gitlab.internal.com", subtext: "", count: "4 个仓库" },
+      { id: 3, type: "远程域名", identifier: "gitee.com", subtext: "", count: "2 个仓库" },
+      { id: 4, type: "远程组织", identifier: "github.com / sujianjob", subtext: "", count: "8 个仓库" },
+      { id: 5, type: "远程组织", identifier: "gitlab.internal.com / platform-core", subtext: "", count: "4 个仓库" },
+      { id: 6, type: "单个仓库", identifier: "legacy-monorepo", subtext: "~/Projects/legacy-monorepo", count: "1 个仓库" },
+      { id: 7, type: "单个仓库", identifier: "scratch-demo", subtext: "~/AI/scratch-demo", count: "1 个仓库" }
+    ];
+    const filteredData = [
+      { id: 101, type: "远程域名", identifier: "gitea.archive.local", subtext: "", count: "2 个仓库" },
+      { id: 102, type: "远程组织", identifier: "github.com / deprecated-forks", subtext: "", count: "3 个仓库" },
+      { id: 103, type: "单个仓库", identifier: "tmp-playground", subtext: "~/Downloads/tmp-playground", count: "1 个仓库" }
+    ];
+    let currentMode = "unfiltered";
+    function renderRows() {
+      const tbody = document.getElementById("entities-table-body");
+      const data = currentMode === "unfiltered" ? unfilteredData : filteredData;
+      const actionLabel = currentMode === "unfiltered" ? "隐藏 / 过滤" : "取消过滤";
+      tbody.innerHTML = data.map(item => `
+        <div class="grid grid-cols-[110px_1fr_110px_120px] items-center py-3 hover:bg-background/60 transition-colors">
+          <div><span class="px-2 py-0.5 rounded bg-background font-label text-label-sm text-text-secondary">${item.type}</span></div>
+          <div class="pr-3 min-w-0">
+            <div class="font-code text-code-md text-text-primary font-medium truncate">${item.identifier}</div>
+            ${item.subtext ? `<div class="font-code text-label-sm text-text-muted truncate mt-0.5">${item.subtext}</div>` : ""}
+          </div>
+          <div class="font-body text-body-sm text-text-secondary tabular-nums">${item.count}</div>
+          <div class="flex justify-end">
+            <button type="button" onclick="toggleEntity(${item.id})" class="px-2.5 py-1 hover:bg-surface-container rounded font-label text-label-sm text-text-secondary hover:text-text-primary transition-colors">${actionLabel}</button>
+          </div>
+        </div>
+      `).join("");
+    }
+    window.toggleEntity = function(id) {
+      if (currentMode === "unfiltered") {
+        const idx = unfilteredData.findIndex(x => x.id === id);
+        if (idx !== -1) filteredData.unshift(unfilteredData.splice(idx, 1)[0]);
+      } else {
+        const idx = filteredData.findIndex(x => x.id === id);
+        if (idx !== -1) unfilteredData.unshift(filteredData.splice(idx, 1)[0]);
+      }
+      document.getElementById("seg-unfiltered").textContent = `未过滤 (${21 + unfilteredData.length})`;
+      document.getElementById("seg-filtered").textContent = `已过滤 (${filteredData.length})`;
+      renderRows();
+    };
+    document.getElementById("seg-unfiltered").addEventListener("click", () => {
+      currentMode = "unfiltered";
+      document.getElementById("seg-unfiltered").className = "pb-1.5 border-b-2 border-text-primary text-text-primary font-medium tabular-nums";
+      document.getElementById("seg-filtered").className = "pb-1.5 border-b-2 border-transparent text-text-muted hover:text-text-primary tabular-nums transition-colors";
+      renderRows();
+    });
+    document.getElementById("seg-filtered").addEventListener("click", () => {
+      currentMode = "filtered";
+      document.getElementById("seg-filtered").className = "pb-1.5 border-b-2 border-text-primary text-text-primary font-medium tabular-nums";
+      document.getElementById("seg-unfiltered").className = "pb-1.5 border-b-2 border-transparent text-text-muted hover:text-text-primary tabular-nums transition-colors";
+      renderRows();
+    });
+    document.getElementById("add-filter-btn").addEventListener("click", () => {
+      const input = document.getElementById("filter-input");
+      const val = input.value.trim();
+      if (!val) return;
+      filteredData.unshift({ id: Date.now(), type: val.includes("/") ? "远程组织" : "远程域名", identifier: val, subtext: "", count: "0 个仓库" });
+      input.value = "";
+      document.getElementById("seg-filtered").textContent = `已过滤 (${filteredData.length})`;
+      if (currentMode === "filtered") renderRows();
+    });
+    renderRows();
+  </script>
+
+</body></html>

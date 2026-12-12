@@ -1,0 +1,217 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitRadar - 偏好设置 (分组管理)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="285e21c64b1e0cc7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#b84a14',
+        'on-primary': '#ffffff',
+        'primary-hover': '#9e3e0f',
+        'primary-subtle': '#fdf3ed',
+        'secondary': '#1c1b1a',
+        'on-secondary': '#ffffff',
+        'accent': '#5c5c58',
+        'neutral': '#f7f7f5',
+        'surface': '#ffffff',
+        'on-surface': '#18181b',
+        'on-surface-variant': '#5c5c58',
+        'surface-dim': '#f7f7f5',
+        'surface-container': '#efefeb',
+        'background': '#f7f7f5',
+        'text-primary': '#18181b',
+        'text-secondary': '#5c5c58',
+        'text-muted': '#6b6b64',
+        'border': '#e6e6e1',
+        'outline': '#d4d4ce',
+        'border-subtle': '#f0f0ec',
+        'error': '#dc2626',
+        'success': '#0F7636',
+        'warning': '#9A5200',
+        'info': '#2563eb',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit': '8px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '1.2', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '1.3', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '1.35', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '1.4', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '1.35', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '1.45', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '1.4', fontWeight: '500' }],
+        'code-md': ['12px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'fast': '150ms',
+        'standard': '250ms',
+      },
+      transitionTimingFunction: {
+        'fast': 'ease-out',
+        'standard': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  </style>
+</head>
+<body class="bg-surface text-text-primary font-body antialiased selection:bg-primary/15 selection:text-primary">
+  <div class="relative min-h-screen w-full flex bg-surface overflow-hidden">
+    <aside class="w-56 shrink-0 bg-background border-r border-border-subtle flex flex-col justify-between opacity-35 pointer-events-none select-none min-h-screen">
+      <div>
+        <div class="h-12 px-4 flex items-center justify-between">
+          <svg width="52" height="12" viewBox="0 0 52 12" fill="none" aria-hidden="true">
+            <circle cx="6" cy="6" r="5.5" fill="#FF5F56"></circle><circle cx="24" cy="6" r="5.5" fill="#FFBD2E"></circle><circle cx="42" cy="6" r="5.5" fill="#27C93F"></circle>
+          </svg>
+          <span class="font-headline text-label-sm font-semibold text-text-secondary">GitRadar</span>
+        </div>
+        <div class="px-3 pt-2 flex flex-col gap-1">
+          <div class="px-2.5 py-1.5 rounded-md bg-surface-container font-label text-body-sm font-medium text-text-primary">全部仓库</div>
+          <div class="px-2.5 py-1.5 rounded-md font-label text-body-sm text-text-secondary">全部远程 Star</div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-border-subtle font-label text-label-sm text-text-muted">已同步 28 个仓库</div>
+    </aside>
+    <div class="flex-1 flex bg-surface opacity-35 pointer-events-none select-none min-h-screen">
+      <div class="w-80 border-r border-border-subtle p-4 flex flex-col gap-3"><div class="h-8 bg-background rounded-md"></div></div>
+      <div class="flex-1 p-10"><div class="h-8 w-48 bg-background rounded-md"></div></div>
+    </div>
+
+    <!-- Preferences Sheet -->
+    <div class="fixed inset-0 bg-secondary/25 flex items-center justify-center p-6 z-50">
+      <section aria-labelledby="pref-title" aria-modal="true" role="dialog" class="w-[880px] max-w-full bg-surface border border-border-subtle rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <header class="h-14 px-6 border-b border-border-subtle flex items-center justify-between gap-4 shrink-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-text-secondary">tune</span>
+            <h1 id="pref-title" class="font-headline text-body-md font-semibold text-text-primary">偏好设置</h1>
+          </div>
+          <nav aria-label="偏好设置选项卡" class="flex items-center gap-1 overflow-x-auto">
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">扫描目录</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">远程 Star</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">AI 助手</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">过滤管理</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm bg-background text-text-primary font-medium whitespace-nowrap">分组管理</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">Git 与缓存</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">执行日志</button>
+            <button type="button" class="px-2.5 py-1 rounded-md font-label text-body-sm text-text-muted hover:text-text-primary whitespace-nowrap transition-colors">关于我们</button>
+          </nav>
+          <button type="button" class="h-8 px-4 rounded-md bg-secondary hover:bg-text-primary/85 text-on-secondary font-label text-label-sm font-medium shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">完成</button>
+        </header>
+
+        <div class="p-7 flex flex-col gap-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-border-subtle">
+            <input type="text" placeholder="输入新分组名称..." class="flex-1 min-w-48 h-9 px-3 bg-background border border-transparent focus:border-outline focus:bg-surface rounded-md font-body text-body-sm text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">
+            <div class="flex items-center gap-1" id="icon-picker">
+              <button type="button" class="icon-btn w-8 h-8 rounded-md bg-background text-text-primary flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span class="material-symbols-outlined text-[17px]">folder</span></button>
+              <button type="button" class="icon-btn w-8 h-8 rounded-md text-text-secondary hover:bg-background flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span class="material-symbols-outlined text-[17px]">auto_awesome</span></button>
+              <button type="button" class="icon-btn w-8 h-8 rounded-md text-text-secondary hover:bg-background flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span class="material-symbols-outlined text-[17px]">work</span></button>
+              <button type="button" class="icon-btn w-8 h-8 rounded-md text-text-secondary hover:bg-background flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span class="material-symbols-outlined text-[17px]">public</span></button>
+              <button type="button" class="icon-btn w-8 h-8 rounded-md text-text-secondary hover:bg-background flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span class="material-symbols-outlined text-[17px]">terminal</span></button>
+              <button type="button" class="icon-btn w-8 h-8 rounded-md text-text-secondary hover:bg-background flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span class="material-symbols-outlined text-[17px]">star</span></button>
+            </div>
+            <div class="flex items-center gap-2" id="color-picker">
+              <button type="button" aria-label="terracotta" class="color-swatch w-4 h-4 rounded-full bg-primary ring-2 ring-offset-2 ring-secondary"></button>
+              <button type="button" aria-label="blue" class="color-swatch w-4 h-4 rounded-full bg-info opacity-80 hover:opacity-100"></button>
+              <button type="button" aria-label="green" class="color-swatch w-4 h-4 rounded-full bg-success opacity-80 hover:opacity-100"></button>
+              <button type="button" aria-label="amber" class="color-swatch w-4 h-4 rounded-full bg-warning opacity-80 hover:opacity-100"></button>
+              <button type="button" aria-label="crimson" class="color-swatch w-4 h-4 rounded-full bg-error opacity-80 hover:opacity-100"></button>
+            </div>
+            <button type="button" class="h-9 px-4 rounded-md bg-primary hover:bg-primary-hover text-on-primary font-label text-label-sm font-medium shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">+ 新建分组</button>
+          </div>
+
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-border-subtle font-label text-label-sm text-text-muted">
+                <th class="pb-2.5 pr-4 font-medium w-2/5">分组名称</th>
+                <th class="pb-2.5 px-4 font-medium w-1/4">颜色标识</th>
+                <th class="pb-2.5 px-4 font-medium w-1/5">关联仓库数</th>
+                <th class="pb-2.5 pl-4 font-medium text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle/60 font-body text-body-sm">
+              <tr class="hover:bg-background/60 transition-colors">
+                <td class="py-3 pr-4"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[16px] text-primary">folder</span><span class="font-medium text-text-primary">核心项目</span></div></td>
+                <td class="py-3 px-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-primary"></span><span class="font-code text-code-md text-text-secondary">terracotta</span></div></td>
+                <td class="py-3 px-4 text-text-primary tabular-nums">4 个</td>
+                <td class="py-3 pl-4 text-right"><button type="button" class="px-2.5 py-1 rounded hover:bg-error/10 font-label text-label-sm text-error transition-colors">删除</button></td>
+              </tr>
+              <tr class="hover:bg-background/60 transition-colors">
+                <td class="py-3 pr-4"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[16px] text-info">auto_awesome</span><span class="font-medium text-text-primary">AI 工具</span></div></td>
+                <td class="py-3 px-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-info"></span><span class="font-code text-code-md text-text-secondary">blue</span></div></td>
+                <td class="py-3 px-4 text-text-primary tabular-nums">7 个</td>
+                <td class="py-3 pl-4 text-right"><button type="button" class="px-2.5 py-1 rounded hover:bg-error/10 font-label text-label-sm text-error transition-colors">删除</button></td>
+              </tr>
+              <tr class="hover:bg-background/60 transition-colors">
+                <td class="py-3 pr-4"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[16px] text-success">public</span><span class="font-medium text-text-primary">开源贡献</span></div></td>
+                <td class="py-3 px-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-success"></span><span class="font-code text-code-md text-text-secondary">green</span></div></td>
+                <td class="py-3 px-4 text-text-primary tabular-nums">5 个</td>
+                <td class="py-3 pl-4 text-right"><button type="button" class="px-2.5 py-1 rounded hover:bg-error/10 font-label text-label-sm text-error transition-colors">删除</button></td>
+              </tr>
+              <tr class="hover:bg-background/60 transition-colors">
+                <td class="py-3 pr-4"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[16px] text-warning">terminal</span><span class="font-medium text-text-primary">工具脚本</span></div></td>
+                <td class="py-3 px-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-warning"></span><span class="font-code text-code-md text-text-secondary">amber</span></div></td>
+                <td class="py-3 px-4 text-text-primary tabular-nums">3 个</td>
+                <td class="py-3 pl-4 text-right"><button type="button" class="px-2.5 py-1 rounded hover:bg-error/10 font-label text-label-sm text-error transition-colors">删除</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll('.icon-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.icon-btn').forEach(b => { b.classList.remove('bg-background', 'text-text-primary'); b.classList.add('text-text-secondary'); });
+        btn.classList.remove('text-text-secondary'); btn.classList.add('bg-background', 'text-text-primary');
+      });
+    });
+    document.querySelectorAll('.color-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.color-swatch').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-secondary'));
+        btn.classList.add('ring-2', 'ring-offset-2', 'ring-secondary');
+      });
+    });
+  </script>
+
+</body></html>
