@@ -20,9 +20,9 @@ struct SidebarView: View {
     private let availableColors = ["blue", "purple", "orange", "green", "pink", "teal", "indigo", "red"]
 
     var body: some View {
-        List(selection: $store.selectedFilter) {
-            // MARK: 1. 仓库状态概览（克制的单色图标 + 状态小圆点）
-            Section("仓库视图") {
+        List {
+            // MARK: 1. 仓库视图
+            Section {
                 sidebarRow(
                     filter: .all,
                     title: "全部仓库",
@@ -58,9 +58,13 @@ struct SidebarView: View {
                     dotColor: nil,
                     count: store.favoriteReposCount
                 )
+            } header: {
+                Text("仓库视图")
+                    .font(AppTheme.Typography.label)
+                    .foregroundStyle(AppTheme.textMuted)
             }
 
-            // MARK: 1.5 远程 GitHub Star 仓库（支持多账号与本地联动）
+            // MARK: 2. 远程 Star 仓库
             Section {
                 sidebarRow(
                     filter: .starredAll,
@@ -88,11 +92,12 @@ struct SidebarView: View {
                     sidebarRow(
                         filter: .starredAccount(account.username),
                         title: "@\(account.username)",
-                        subtitle: account.note.isEmpty ? nil : account.note,
-                        icon: "person.crop.circle",
+                        icon: "person",
                         dotColor: account.lastSyncError != nil ? AppTheme.statusDanger : nil,
-                        count: store.countForStarredAccount(account.username)
+                        count: store.countForStarredAccount(account.username),
+                        isMonospacedTitle: true
                     )
+                    .help(account.note.isEmpty ? "@\(account.username)" : "@\(account.username) · \(account.note)")
                     .contextMenu {
                         Button {
                             store.beginEditingGitHubAccount(account)
@@ -122,30 +127,19 @@ struct SidebarView: View {
                         }
                     }
                 }
-
-                Button {
-                    store.beginAddGitHubAccount()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "person.badge.plus")
-                            .font(.system(size: 12))
-                        Text("添加 GitHub 账号...")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, 3)
             } header: {
                 HStack(spacing: 8) {
                     Text("远程 Star 仓库")
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(AppTheme.textMuted)
                     Spacer()
                     if !store.githubStarAccounts.isEmpty {
                         Button {
                             Task { await store.syncAllGitHubStars() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
-                                .font(.caption)
+                                .font(.system(size: 11))
+                                .foregroundStyle(AppTheme.textMuted)
                         }
                         .buttonStyle(.plain)
                         .disabled(store.isSyncingStars)
@@ -155,24 +149,25 @@ struct SidebarView: View {
                         store.beginAddGitHubAccount()
                     } label: {
                         Image(systemName: "plus")
-                            .font(.caption)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .buttonStyle(.plain)
                     .help("添加 GitHub 账号")
                 }
             }
 
-            // MARK: 1.8 GitHub 仓库排行榜（四大热榜 + 本地与 Star 联动）
+            // MARK: 3. GitHub 排行榜
             Section {
                 ForEach(GitHubRankingBoard.allCases) { board in
                     sidebarRow(
                         filter: .ranking(board),
                         title: board.title,
-                        subtitle: board.subtitle,
                         icon: board.sfSymbol,
                         dotColor: nil,
                         count: store.countForRankingBoard(board)
                     )
+                    .help(board.subtitle)
                     .contextMenu {
                         Button {
                             store.selectedFilter = .ranking(board)
@@ -190,13 +185,16 @@ struct SidebarView: View {
             } header: {
                 HStack(spacing: 8) {
                     Text("GitHub 排行榜")
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(AppTheme.textMuted)
                     Spacer()
                     if store.selectedFilter.isRankingSection {
                         Button {
                             Task { await store.refreshCurrentRanking() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
-                                .font(.caption)
+                                .font(.system(size: 11))
+                                .foregroundStyle(AppTheme.textMuted)
                         }
                         .buttonStyle(.plain)
                         .disabled(store.isFetchingRanking)
@@ -205,71 +203,84 @@ struct SidebarView: View {
                 }
             }
 
-            // MARK: 2. 托管平台
-            Section("远程平台") {
-                ForEach(GitProvider.allCases) { provider in
-                    let count = store.countForProvider(provider)
-                    if count > 0 || provider == .github || provider == .gitlab || provider == .gitee || provider == .localOnly {
-                        sidebarRow(
-                            filter: .provider(provider),
-                            title: provider.rawValue,
-                            icon: provider.sfSymbol,
-                            dotColor: nil,
-                            count: count
-                        )
-                    }
-                }
-            }
-
-            // MARK: 3. 自定义虚拟分组
+            // MARK: 4. Skill 管理（本地 / 远程 Skill）
             Section {
-                ForEach(store.groups) { group in
-                    sidebarRow(
-                        filter: .group(group.id),
-                        title: group.name,
-                        icon: group.icon,
-                        dotColor: group.color,
-                        count: store.countForGroup(group.id)
-                    )
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            store.deleteGroup(group)
-                        } label: {
-                            Label("删除分组「\(group.name)」", systemImage: "trash")
-                        }
-                    }
-                }
+                sidebarRow(
+                    filter: .localSkills,
+                    title: "本地 Skill",
+                    icon: "cube.box",
+                    dotColor: nil,
+                    count: store.localSkills.count
+                )
+                sidebarRow(
+                    filter: .remoteSkills,
+                    title: "远程 Skill",
+                    icon: "icloud.and.arrow.down",
+                    dotColor: nil,
+                    count: store.remoteSkills.count
+                )
             } header: {
-                HStack {
-                    Text("虚拟分组")
+                HStack(spacing: 8) {
+                    Text("Skill 管理")
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(AppTheme.textMuted)
                     Spacer()
+                    if store.selectedFilter == .remoteSkills {
+                        Button {
+                            Task { await store.syncAllRemoteSkills() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 11))
+                                .foregroundStyle(AppTheme.textMuted)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(store.isSyncingRemoteSkills)
+                        .help("同步远程 Skill 源")
+                    }
                     Button {
-                        store.showNewGroupSheet = true
+                        store.showImportCreateSkillSheet = true
                     } label: {
                         Image(systemName: "plus")
-                            .font(.caption)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .buttonStyle(.plain)
-                    .help("新建虚拟分组")
+                    .help("导入或新建 Skill")
                 }
             }
 
-            // MARK: 4. 跨目录扫描根路径
+            // MARK: 5. 扫描目录（单行等宽路径，按原型精简）
             Section {
                 if store.watchedDirectories.isEmpty {
-                    Text("尚未添加扫描目录")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Button {
+                        store.promptAddDirectory()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "folder.badge.plus")
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.textMuted)
+                                .frame(width: 16)
+                            Text("添加本地目录...")
+                                .font(AppTheme.Typography.body)
+                                .foregroundStyle(AppTheme.textMuted)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 1, leading: 4, bottom: 1, trailing: 4))
+                    .listRowBackground(Color.clear)
                 } else {
                     ForEach(store.watchedDirectories) { dir in
                         sidebarRow(
                             filter: .rootDirectory(dir.path),
-                            title: dir.displayName,
-                            subtitle: dir.path,
+                            title: abbreviatedPath(dir.path),
                             icon: "folder",
                             dotColor: nil,
-                            count: store.countForRootDirectory(dir.path)
+                            count: store.countForRootDirectory(dir.path),
+                            isMonospacedTitle: true
                         )
+                        .help(dir.path)
                         .contextMenu {
                             Button {
                                 ExternalLauncher.openInFinder(path: dir.path)
@@ -290,29 +301,18 @@ struct SidebarView: View {
                         }
                     }
                 }
-
-                Button {
-                    store.promptAddDirectory()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.square.on.square")
-                            .font(.system(size: 12))
-                        Text("添加本地目录...")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, 3)
             } header: {
-                HStack {
-                    Text("扫描根目录")
+                HStack(spacing: 8) {
+                    Text("扫描目录")
+                        .font(AppTheme.Typography.label)
+                        .foregroundStyle(AppTheme.textMuted)
                     Spacer()
                     Button {
                         store.promptAddDirectory()
                     } label: {
                         Image(systemName: "plus")
-                            .font(.caption)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .buttonStyle(.plain)
                     .help("添加扫描目录")
@@ -332,19 +332,21 @@ struct SidebarView: View {
                         ProgressView()
                             .controlSize(.mini)
                         Text("正在扫描仓库...")
-                            .font(.system(size: 12))
+                            .font(AppTheme.Typography.caption)
                             .foregroundStyle(AppTheme.textMuted)
                     } else {
                         Circle()
                             .fill(AppTheme.statusClean)
                             .frame(width: 6, height: 6)
                         if store.excludedRepositories.isEmpty {
-                            Text("已显示 \(store.visibleRepositories.count) 个仓库")
-                                .font(.system(size: 12))
+                            Text("已同步 \(store.visibleRepositories.count) 个仓库")
+                                .font(AppTheme.Typography.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(AppTheme.textMuted)
                         } else {
                             Text("显示 \(store.visibleRepositories.count) · 已过滤 \(store.excludedRepositories.count)")
-                                .font(.system(size: 12))
+                                .font(AppTheme.Typography.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(AppTheme.textMuted)
                         }
                     }
@@ -353,8 +355,10 @@ struct SidebarView: View {
                         store.showSettingsSheet = true
                     } label: {
                         Image(systemName: "gearshape")
-                            .font(.system(size: 13))
+                            .font(.system(size: 14))
                             .foregroundStyle(AppTheme.textMuted)
+                            .padding(4)
+                            .contentShape(RoundedRectangle(cornerRadius: AppTheme.controlRadius))
                     }
                     .buttonStyle(.plain)
                     .help("偏好设置与执行日志")
@@ -372,53 +376,38 @@ struct SidebarView: View {
         }
     }
 
+    private func abbreviatedPath(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        if path == home {
+            return "~"
+        }
+        if path.hasPrefix(home + "/") {
+            return "~" + path.dropFirst(home.count)
+        }
+        return path
+    }
+
     @ViewBuilder
     private func sidebarRow(
         filter: SidebarFilter,
         title: String,
-        subtitle: String? = nil,
         icon: String,
         dotColor: Color?,
-        count: Int
+        count: Int,
+        isMonospacedTitle: Bool = false
     ) -> some View {
-        NavigationLink(value: filter) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .regular))
-                    .foregroundStyle(AppTheme.textMuted)
-                    .frame(width: 16)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(AppTheme.Typography.body)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(AppTheme.textMuted)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                }
-
-                Spacer(minLength: 4)
-
-                if let dotColor {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 6, height: 6)
-                }
-
-                if count > 0 {
-                    Text("\(count)")
-                        .font(AppTheme.Typography.code)
-                        .monospacedDigit()
-                        .foregroundStyle(AppTheme.textMuted)
-                }
-            }
-            .padding(.vertical, 2)
+        SidebarItemButton(
+            title: title,
+            icon: icon,
+            dotColor: dotColor,
+            count: count,
+            isSelected: store.selectedFilter == filter,
+            isMonospacedTitle: isMonospacedTitle
+        ) {
+            store.selectedFilter = filter
         }
+        .listRowInsets(EdgeInsets(top: 1, leading: 2, bottom: 1, trailing: 2))
+        .listRowBackground(Color.clear)
     }
 
     private var newGroupSheet: some View {
@@ -653,6 +642,67 @@ struct SidebarView: View {
                 newAccountNote = ""
                 newAccountToken = ""
             }
+        }
+    }
+}
+
+// MARK: - 独立侧边栏行组件（局部悬停态 + 全宽命中区域，避免父视图重绘吞掉点击）
+private struct SidebarItemButton: View {
+    let title: String
+    let icon: String
+    let dotColor: Color?
+    let count: Int
+    let isSelected: Bool
+    let isMonospacedTitle: Bool
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                    .frame(width: 16)
+
+                Text(title)
+                    .font(isMonospacedTitle ? AppTheme.Typography.code : (isSelected ? AppTheme.Typography.bodyMedium : AppTheme.Typography.body))
+                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                Spacer(minLength: 4)
+
+                if let dotColor {
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: 6, height: 6)
+                }
+
+                if count > 0 {
+                    Text("\(count)")
+                        .font(AppTheme.Typography.code)
+                        .monospacedDigit()
+                        .foregroundStyle(isSelected ? AppTheme.textSecondary : AppTheme.textMuted)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? AppTheme.elevatedSurface
+                            : (isHovered ? AppTheme.elevatedSurface.opacity(0.55) : Color.clear)
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
         }
     }
 }

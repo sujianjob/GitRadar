@@ -528,6 +528,8 @@ enum SidebarFilter: Hashable {
     case starredCloned
     case starredAccount(String)
     case ranking(GitHubRankingBoard)
+    case localSkills
+    case remoteSkills
     case provider(GitProvider)
     case domain(String)
     case organization(host: String, org: String)
@@ -548,6 +550,18 @@ enum SidebarFilter: Hashable {
         return false
     }
 
+    var isLocalSkillSection: Bool {
+        self == .localSkills
+    }
+
+    var isRemoteSkillSection: Bool {
+        self == .remoteSkills
+    }
+
+    var isSkillSection: Bool {
+        self == .localSkills || self == .remoteSkills
+    }
+
     var rankingBoard: GitHubRankingBoard? {
         if case .ranking(let board) = self { return board }
         return nil
@@ -565,6 +579,8 @@ enum SidebarFilter: Hashable {
         case .starredCloned: return "本机已克隆 Star"
         case .starredAccount(let username): return "@\(username) 的 Star"
         case .ranking(let board): return board.title
+        case .localSkills: return "本地 Skill"
+        case .remoteSkills: return "远程 Skill"
         case .provider(let p): return p.rawValue
         case .domain(let host): return "域名：\(host)"
         case .organization(let host, let org): return "\(host)/\(org)"

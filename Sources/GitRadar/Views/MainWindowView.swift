@@ -39,6 +39,24 @@ struct MainWindowView: View {
                             .frame(width: 410)
                             .frame(maxHeight: .infinity)
                         }
+                    } else if store.selectedFilter.isLocalSkillSection {
+                        if let selectedSkill = store.selectedLocalSkill {
+                            Divider()
+                            LocalSkillDetailView(skill: selectedSkill, store: store)
+                                .frame(width: 410)
+                                .frame(maxHeight: .infinity)
+                        }
+                    } else if store.selectedFilter.isRemoteSkillSection {
+                        if let selectedRemote = store.selectedRemoteSkill {
+                            Divider()
+                            RemoteSkillDetailView(
+                                skill: selectedRemote,
+                                installedLocal: store.isRemoteSkillInstalled(selectedRemote),
+                                store: store
+                            )
+                            .frame(width: 410)
+                            .frame(maxHeight: .infinity)
+                        }
                     } else if let selectedRepo = store.selectedRepository {
                         Divider()
                         RepoDetailView(repo: selectedRepo, store: store)
@@ -57,6 +75,9 @@ struct MainWindowView: View {
         }
         .sheet(isPresented: $store.showFilterRulesSheet) {
             FilterRulesSheetView(store: store)
+        }
+        .sheet(isPresented: $store.showImportCreateSkillSheet) {
+            ImportCreateSkillSheet(store: store)
         }
         .sheet(item: $store.pendingConfirmation) { confirmation in
             TripleConfirmSheet(
@@ -144,6 +165,18 @@ struct MainWindowView: View {
                         rankingTableRepositoriesView
                     }
                 }
+            } else if store.selectedFilter.isLocalSkillSection {
+                if store.filteredLocalSkills.isEmpty {
+                    localSkillsEmptyStateView
+                } else {
+                    localSkillsGridView
+                }
+            } else if store.selectedFilter.isRemoteSkillSection {
+                if store.filteredRemoteSkills.isEmpty {
+                    remoteSkillsEmptyStateView
+                } else {
+                    remoteSkillsGridView
+                }
             } else {
                 if store.filteredRepositories.isEmpty {
                     emptyStateView
@@ -172,6 +205,10 @@ struct MainWindowView: View {
                             return store.filteredStarredRepositories.count
                         } else if store.selectedFilter.isRankingSection {
                             return store.filteredRankedRepositories.count
+                        } else if store.selectedFilter.isLocalSkillSection {
+                            return store.filteredLocalSkills.count
+                        } else if store.selectedFilter.isRemoteSkillSection {
+                            return store.filteredRemoteSkills.count
                         } else {
                             return store.filteredRepositories.count
                         }
@@ -357,6 +394,75 @@ struct MainWindowView: View {
                     .onChange(of: store.starredSortOption) { _, _ in
                         store.saveConfig()
                     }
+                } else if store.selectedFilter.isLocalSkillSection {
+                    Picker("", selection: $store.localSkillScopeFilter) {
+                        ForEach(LocalSkillScopeFilter.allCases) { scope in
+                            Text(scope.rawValue).tag(scope)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 175)
+
+                    Button {
+                        store.openSettings(tab: .skills)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "folder.badge.gearshape")
+                                .font(.system(size: 11))
+                            Text("Skill 目录")
+                                .font(AppTheme.Typography.label)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .fixedSize()
+
+                    Button {
+                        store.showImportCreateSkillSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11))
+                            Text("导入 / 新建")
+                                .font(AppTheme.Typography.label)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                    .controlSize(.small)
+                    .fixedSize()
+                } else if store.selectedFilter.isRemoteSkillSection {
+                    Button {
+                        store.openSettings(tab: .skills)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 11))
+                            Text("管理 Skill 源 (\(store.skillSources.count))")
+                                .font(AppTheme.Typography.label)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .fixedSize()
+
+                    Button {
+                        Task { await store.syncAllRemoteSkills() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 11))
+                            Text(store.isSyncingRemoteSkills ? "同步中..." : "同步 Skill 源")
+                                .font(AppTheme.Typography.label)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .disabled(store.isSyncingRemoteSkills)
                 } else {
                     // 过滤规则入口按钮（直接打开设置中的「过滤管理」Tab）
                     Button {
@@ -450,6 +556,10 @@ struct MainWindowView: View {
             return "@\(username) 的 Star"
         case .ranking(let board):
             return board.title
+        case .localSkills:
+            return "本地 Skill"
+        case .remoteSkills:
+            return "远程 Skill"
         case .provider(let provider):
             return provider.rawValue
         case .group(let groupID):
@@ -485,6 +595,10 @@ struct MainWindowView: View {
             return "person.crop.circle"
         case .ranking(let board):
             return board.sfSymbol
+        case .localSkills:
+            return "cube.box"
+        case .remoteSkills:
+            return "icloud.and.arrow.down"
         case .provider(let provider):
             return provider.sfSymbol
         case .group(let groupID):
@@ -1154,6 +1268,138 @@ struct MainWindowView: View {
         .padding(32)
     }
 
+    // MARK: - 本地 Skill 卡片网格与空状态
+    private var localSkillsGridView: some View {
+        ScrollView {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 320, maximum: 480), spacing: 16)],
+                spacing: 16
+            ) {
+                ForEach(store.filteredLocalSkills) { skill in
+                    LocalSkillCardView(
+                        skill: skill,
+                        isSelected: store.selectedLocalSkill?.id == skill.id,
+                        store: store
+                    )
+                    .onTapGesture {
+                        store.selectedLocalSkillID = skill.id
+                        if !store.showDetailInspector {
+                            store.showDetailInspector = true
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(AppTheme.canvasBackground)
+    }
+
+    private var localSkillsEmptyStateView: some View {
+        VStack(spacing: 12) {
+            if store.isScanningSkills {
+                ProgressView()
+                Text("正在扫描本机 AI 工具与仓库中的 Skill...")
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
+            } else {
+                Image(systemName: "cube.box")
+                    .font(.system(size: 32))
+                    .foregroundStyle(AppTheme.textMuted)
+                Text("未发现匹配的本地 Skill")
+                    .font(AppTheme.Typography.sectionTitle)
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text("自动扫描 ~/.claude/skills、~/.gemini/config/skills、~/.agents/skills、~/.cursor/skills 及项目内 Skill")
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 440)
+                HStack(spacing: 8) {
+                    Button("导入或新建 Skill") {
+                        store.showImportCreateSkillSheet = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                    .controlSize(.small)
+
+                    Button("重新扫描") {
+                        Task { await store.scanLocalSkills() }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
+    }
+
+    // MARK: - 远程 Skill 卡片网格与空状态
+    private var remoteSkillsGridView: some View {
+        ScrollView {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 320, maximum: 480), spacing: 16)],
+                spacing: 16
+            ) {
+                ForEach(store.filteredRemoteSkills) { skill in
+                    RemoteSkillCardView(
+                        skill: skill,
+                        installedLocal: store.isRemoteSkillInstalled(skill),
+                        isSelected: store.selectedRemoteSkill?.id == skill.id,
+                        isInstalling: store.installingRemoteSkillIDs.contains(skill.id),
+                        store: store
+                    )
+                    .onTapGesture {
+                        store.selectedRemoteSkillID = skill.id
+                        if !store.showDetailInspector {
+                            store.showDetailInspector = true
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(AppTheme.canvasBackground)
+    }
+
+    private var remoteSkillsEmptyStateView: some View {
+        VStack(spacing: 12) {
+            if store.isSyncingRemoteSkills {
+                ProgressView()
+                Text("正在从 GitHub 同步远程 Skill 源仓库...")
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
+            } else {
+                Image(systemName: "icloud.and.arrow.down")
+                    .font(.system(size: 32))
+                    .foregroundStyle(AppTheme.textMuted)
+                Text("暂无远程 Skill 数据")
+                    .font(AppTheme.Typography.sectionTitle)
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text("可同步内置官方源（anthropics/skills、vercel-labs/agent-skills）或在设置中添加自定义 GitHub 仓库")
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 440)
+                HStack(spacing: 8) {
+                    Button("立即同步 Skill 源") {
+                        Task { await store.syncAllRemoteSkills() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                    .controlSize(.small)
+
+                    Button("管理 Skill 源") {
+                        store.openSettings(tab: .skills)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
+    }
+
     // MARK: - 顶部系统工具栏
     @ToolbarContentBuilder
     private var mainToolbar: some ToolbarContent {
@@ -1171,6 +1417,10 @@ struct MainWindowView: View {
                         await store.syncAllGitHubStars()
                     } else if store.selectedFilter.isRankingSection {
                         await store.refreshCurrentRanking()
+                    } else if store.selectedFilter.isLocalSkillSection {
+                        await store.scanLocalSkills()
+                    } else if store.selectedFilter.isRemoteSkillSection {
+                        await store.syncAllRemoteSkills()
                     } else {
                         await store.scanAndRefreshAll()
                     }
@@ -1178,8 +1428,8 @@ struct MainWindowView: View {
             } label: {
                 Label("刷新", systemImage: "arrow.clockwise")
             }
-            .help("重新扫描本地仓库、同步远程 Star 或刷新排行榜 (⌘R)")
-            .disabled(store.isScanning || store.isSyncingStars || store.isFetchingRanking)
+            .help("刷新当前视图数据 (⌘R)")
+            .disabled(store.isScanning || store.isSyncingStars || store.isFetchingRanking || store.isScanningSkills || store.isSyncingRemoteSkills)
 
             Picker("视图", selection: $store.viewMode) {
                 ForEach(DashboardViewMode.allCases, id: \.self) { mode in

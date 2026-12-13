@@ -26,11 +26,14 @@ struct PersistedRadarConfig: Codable {
     var defaultCloneDirectory: String?
     var starredSortOption: StarredRepoSortOption?
     var aiConfig: AIConfig?
+    var skillSources: [RemoteSkillSource]?
+    var customSkillDirectories: [String]?
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case directories = "扫描目录"
     case githubStars = "远程 Star"
+    case skills = "Skill 源"
     case ai = "AI 助手"
     case filter = "过滤管理"
     case groups = "分组管理"
@@ -44,6 +47,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .directories: return "folder"
         case .githubStars: return "star.circle"
+        case .skills: return "cube.box"
         case .ai: return "cpu"
         case .filter: return "line.3.horizontal.decrease.circle"
         case .groups: return "tag"
@@ -86,11 +90,28 @@ final class RadarStore: ObservableObject {
     @Published var rankingErrorMessage: String? = nil
     @Published var hydratingRankedIDs: Set<String> = []
 
+    // 本地与远程 Skill 管理状态
+    @Published var localSkills: [LocalSkill] = []
+    @Published var remoteSkills: [RemoteSkill] = []
+    @Published var skillSources: [RemoteSkillSource] = RemoteSkillSource.defaultSources
+    @Published var customSkillDirectories: [String] = []
+    @Published var selectedLocalSkillID: String? = nil
+    @Published var selectedRemoteSkillID: String? = nil
+    @Published var localSkillScopeFilter: LocalSkillScopeFilter = .all
+    @Published var isScanningSkills: Bool = false
+    @Published var isSyncingRemoteSkills: Bool = false
+    @Published var installingRemoteSkillIDs: Set<String> = []
+    @Published var showImportCreateSkillSheet: Bool = false
+
     // 导航与筛选状态
     @Published var selectedFilter: SidebarFilter = .all {
         didSet {
             if case .ranking(let board) = selectedFilter {
                 Task { await ensureRankingLoaded(board: board) }
+            } else if selectedFilter == .localSkills && localSkills.isEmpty && !isScanningSkills {
+                Task { await scanLocalSkills() }
+            } else if selectedFilter == .remoteSkills && remoteSkills.isEmpty && !isSyncingRemoteSkills {
+                Task { await syncAllRemoteSkills() }
             }
         }
     }
@@ -162,6 +183,7 @@ final class RadarStore: ObservableObject {
 
         Task {
             await scanAndRefreshAll()
+            await scanLocalSkills()
             if !githubStarAccounts.isEmpty && starredRepositories.isEmpty {
                 await syncAllGitHubStars()
             } else {
@@ -193,6 +215,10 @@ final class RadarStore: ObservableObject {
             if let savedAI = decoded.aiConfig {
                 self.aiConfig = savedAI
             }
+            if let savedSkillSources = decoded.skillSources, !savedSkillSources.isEmpty {
+                self.skillSources = savedSkillSources
+            }
+            self.customSkillDirectories = decoded.customSkillDirectories ?? []
             return
         }
 
@@ -230,7 +256,9 @@ final class RadarStore: ObservableObject {
             githubStarAccounts: githubStarAccounts,
             defaultCloneDirectory: defaultCloneDirectory,
             starredSortOption: starredSortOption,
-            aiConfig: aiConfig
+            aiConfig: aiConfig,
+            skillSources: skillSources,
+            customSkillDirectories: customSkillDirectories
         )
         if let data = try? JSONEncoder().encode(cfg) {
             try? data.write(to: configFileURL, options: .atomic)
@@ -794,7 +822,7 @@ final class RadarStore: ObservableObject {
             list = list.filter { $0.behindCount > 0 }
         case .favorites:
             list = list.filter { $0.isFavorite }
-        case .starredAll, .starredRecentUpdated, .starredCloned, .starredAccount, .ranking:
+        case .starredAll, .starredRecentUpdated, .starredCloned, .starredAccount, .ranking, .localSkills, .remoteSkills:
             break
         case .provider(let provider):
             list = list.filter { $0.primaryProvider == provider }
@@ -2022,6 +2050,243 @@ final class RadarStore: ObservableObject {
                     self.statusBannerMessage = nil
                 }
             }
+        }
+    }
+
+    // MARK: - Skill 管理（本地扫描、远程同步、一键安装、导入/新建）
+    var filteredLocalSkills: [LocalSkill] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return localSkills.filter { skill in
+            switch localSkillScopeFilter {
+            case .all: break
+            case .global:
+                if skill.scope != "全局" { return false }
+            case .project:
+                if skill.scope != "项目级" { return false }
+            }
+            if query.isEmpty { return true }
+            return skill.name.lowercased().contains(query)
+                || skill.description.lowercased().contains(query)
+                || skill.toolName.lowercased().contains(query)
+                || skill.displayPath.lowercased().contains(query)
+        }
+    }
+
+    var filteredRemoteSkills: [RemoteSkill] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return remoteSkills.filter { skill in
+            if query.isEmpty { return true }
+            return skill.name.lowercased().contains(query)
+                || skill.description.lowercased().contains(query)
+                || skill.repoSlug.lowercased().contains(query)
+        }
+    }
+
+    var selectedLocalSkill: LocalSkill? {
+        if let id = selectedLocalSkillID,
+           let found = filteredLocalSkills.first(where: { $0.id == id }) {
+            return found
+        }
+        return filteredLocalSkills.first
+    }
+
+    var selectedRemoteSkill: RemoteSkill? {
+        if let id = selectedRemoteSkillID,
+           let found = filteredRemoteSkills.first(where: { $0.id == id }) {
+            return found
+        }
+        return filteredRemoteSkills.first
+    }
+
+    var defaultSkillInstallDirectory: String {
+        let home = NSHomeDirectory()
+        let claude = "\(home)/.claude/skills"
+        if FileManager.default.fileExists(atPath: "\(home)/.claude") {
+            return claude
+        }
+        return "\(home)/.agents/skills"
+    }
+
+    func countLocalSkills(in directoryPath: String) -> Int {
+        localSkills.filter { $0.directoryPath.hasPrefix(directoryPath + "/") }.count
+    }
+
+    func isRemoteSkillInstalled(_ skill: RemoteSkill) -> LocalSkill? {
+        localSkills.first { $0.name.caseInsensitiveCompare(skill.name) == .orderedSame }
+    }
+
+    func scanLocalSkills() async {
+        isScanningSkills = true
+        let repoPaths = repositories.map(\.path)
+        let scanned = await SkillService.scanLocalSkills(
+            customDirectories: customSkillDirectories,
+            repoPaths: repoPaths
+        )
+        self.localSkills = scanned
+        if selectedLocalSkillID == nil || !scanned.contains(where: { $0.id == selectedLocalSkillID }) {
+            selectedLocalSkillID = scanned.first?.id
+        }
+        isScanningSkills = false
+    }
+
+    func syncAllRemoteSkills() async {
+        guard !isSyncingRemoteSkills else { return }
+        isSyncingRemoteSkills = true
+        defer { isSyncingRemoteSkills = false }
+
+        let token = githubStarAccounts.first(where: { !$0.token.isEmpty })?.token
+        var aggregated: [RemoteSkill] = []
+        var updatedSources = skillSources
+
+        for idx in updatedSources.indices {
+            do {
+                let list = try await SkillService.fetchRemoteSkills(from: updatedSources[idx], token: token)
+                updatedSources[idx].lastSyncedAt = Date()
+                updatedSources[idx].lastSyncError = nil
+                updatedSources[idx].skillCount = list.count
+                aggregated.append(contentsOf: list)
+            } catch {
+                updatedSources[idx].lastSyncError = error.localizedDescription
+            }
+        }
+
+        self.skillSources = updatedSources
+        self.remoteSkills = aggregated
+        if selectedRemoteSkillID == nil || !aggregated.contains(where: { $0.id == selectedRemoteSkillID }) {
+            selectedRemoteSkillID = aggregated.first?.id
+        }
+        saveConfig()
+    }
+
+    func syncRemoteSkillSource(_ source: RemoteSkillSource) async {
+        guard let idx = skillSources.firstIndex(where: { $0.id == source.id }) else { return }
+        isSyncingRemoteSkills = true
+        defer { isSyncingRemoteSkills = false }
+        let token = githubStarAccounts.first(where: { !$0.token.isEmpty })?.token
+        do {
+            let list = try await SkillService.fetchRemoteSkills(from: skillSources[idx], token: token)
+            skillSources[idx].lastSyncedAt = Date()
+            skillSources[idx].lastSyncError = nil
+            skillSources[idx].skillCount = list.count
+            remoteSkills.removeAll { $0.repoSlug.caseInsensitiveCompare(source.repoSlug) == .orderedSame }
+            remoteSkills.append(contentsOf: list)
+            remoteSkills.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            saveConfig()
+            showBanner("已同步 \(source.repoSlug)：发现 \(list.count) 个 Skill")
+        } catch {
+            skillSources[idx].lastSyncError = error.localizedDescription
+            saveConfig()
+            showBanner("同步 \(source.repoSlug) 失败：\(error.localizedDescription)", isError: true)
+        }
+    }
+
+    func addRemoteSkillSource(repoSlug: String, note: String) {
+        let cleaned = repoSlug
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "https://github.com/", with: "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard cleaned.split(separator: "/").count == 2 else {
+            showBanner("请输入合法的 GitHub 仓库格式（如 owner/repo）", isError: true)
+            return
+        }
+        guard !skillSources.contains(where: { $0.id == cleaned.lowercased() }) else {
+            showBanner("该 Skill 源已存在：\(cleaned)", isError: true)
+            return
+        }
+        let source = RemoteSkillSource(repoSlug: cleaned, note: note.trimmingCharacters(in: .whitespacesAndNewlines))
+        skillSources.append(source)
+        saveConfig()
+        Task { await syncRemoteSkillSource(source) }
+    }
+
+    func removeRemoteSkillSource(_ source: RemoteSkillSource) {
+        skillSources.removeAll { $0.id == source.id }
+        remoteSkills.removeAll { $0.repoSlug.caseInsensitiveCompare(source.repoSlug) == .orderedSame }
+        saveConfig()
+    }
+
+    func promptAddCustomSkillDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "添加 Skill 目录"
+        if panel.runModal() == .OK, let url = panel.url {
+            let path = url.path
+            if !customSkillDirectories.contains(path) {
+                customSkillDirectories.append(path)
+                saveConfig()
+                Task { await scanLocalSkills() }
+                showBanner("已添加自定义 Skill 目录：\(path)")
+            }
+        }
+    }
+
+    func removeCustomSkillDirectory(_ path: String) {
+        customSkillDirectories.removeAll { $0 == path }
+        saveConfig()
+        Task { await scanLocalSkills() }
+    }
+
+    func installRemoteSkill(_ skill: RemoteSkill, toDirectory targetDir: String? = nil) {
+        guard !installingRemoteSkillIDs.contains(skill.id) else { return }
+        installingRemoteSkillIDs.insert(skill.id)
+        let dest = targetDir ?? defaultSkillInstallDirectory
+        Task {
+            defer { installingRemoteSkillIDs.remove(skill.id) }
+            do {
+                let installedPath = try await SkillService.installRemoteSkill(skill, toRootDirectory: dest)
+                await scanLocalSkills()
+                showBanner("已安装 Skill「\(skill.name)」至 \(installedPath)")
+            } catch {
+                showBanner("安装 Skill 失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func createLocalSkill(name: String, description: String, targetRootDirectory: String) {
+        do {
+            let createdPath = try SkillService.createSkillFromTemplate(
+                name: name,
+                description: description,
+                targetRootDirectory: targetRootDirectory
+            )
+            Task {
+                await scanLocalSkills()
+                selectedLocalSkillID = createdPath
+            }
+            showBanner("已创建 Skill「\(name)」")
+        } catch {
+            showBanner("创建 Skill 失败：\(error.localizedDescription)", isError: true)
+        }
+    }
+
+    func importLocalSkillFolder(from sourceFolder: String, targetRootDirectory: String) {
+        do {
+            let importedPath = try SkillService.importLocalSkillFolder(
+                sourceFolderPath: sourceFolder,
+                targetRootDirectory: targetRootDirectory
+            )
+            Task {
+                await scanLocalSkills()
+                selectedLocalSkillID = importedPath
+            }
+            showBanner("已导入 Skill 至 \(importedPath)")
+        } catch {
+            showBanner("导入 Skill 失败：\(error.localizedDescription)", isError: true)
+        }
+    }
+
+    func deleteLocalSkill(_ skill: LocalSkill) {
+        do {
+            try FileManager.default.trashItem(at: URL(fileURLWithPath: skill.directoryPath), resultingItemURL: nil)
+            localSkills.removeAll { $0.id == skill.id }
+            if selectedLocalSkillID == skill.id {
+                selectedLocalSkillID = filteredLocalSkills.first?.id
+            }
+            showBanner("已将 Skill「\(skill.name)」移至废纸篓")
+        } catch {
+            showBanner("移除 Skill 失败：\(error.localizedDescription)", isError: true)
         }
     }
 }

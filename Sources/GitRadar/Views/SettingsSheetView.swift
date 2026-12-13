@@ -18,6 +18,8 @@ struct SettingsSheetView: View {
     @State private var starTokenTestSuccess: Bool = false
 
     @State private var isTestingAI: Bool = false
+    @State private var newSkillSourceRepo: String = ""
+    @State private var newSkillSourceNote: String = ""
     @State private var aiTestMessage: String? = nil
     @State private var aiTestSuccess: Bool = false
     @State private var availableAIModels: [String] = []
@@ -102,6 +104,8 @@ struct SettingsSheetView: View {
                     directoriesTab
                 case .githubStars:
                     githubStarsTab
+                case .skills:
+                    skillSourcesTab
                 case .ai:
                     aiSettingsTab
                 case .filter:
@@ -765,6 +769,217 @@ struct SettingsSheetView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .padding(18)
+    }
+
+    // MARK: - Tab 1.8: Skill 源与本机目录管理
+    private var skillSourcesTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // 1. 本机 AI 工具 Skill 目录
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("本机 AI 工具 Skill 目录")
+                                .font(AppTheme.Typography.sectionTitle)
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("自动扫描以下全局路径及各监控仓库下的 .claude/skills 与 .agents/skills")
+                                .font(AppTheme.Typography.caption)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer()
+                        Button("+ 自定义目录") {
+                            store.promptAddCustomSkillDirectory()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                        ForEach(SkillToolDirectory.defaultToolDirectories) { dir in
+                            let exists = FileManager.default.fileExists(atPath: dir.expandedPath)
+                            let count = store.countLocalSkills(in: dir.expandedPath)
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(dir.toolName)
+                                        .font(AppTheme.Typography.bodyMedium)
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                    Spacer()
+                                    Text(exists ? "已发现 \(count)" : "未创建")
+                                        .font(AppTheme.Typography.code)
+                                        .monospacedDigit()
+                                        .foregroundStyle(exists ? AppTheme.statusClean : AppTheme.textMuted)
+                                }
+                                Text(dir.displayPath)
+                                    .font(AppTheme.Typography.code)
+                                    .foregroundStyle(AppTheme.textMuted)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(AppTheme.subtleSurface)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(AppTheme.subtleBorder, lineWidth: 1)
+                            )
+                        }
+                    }
+
+                    if !store.customSkillDirectories.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(store.customSkillDirectories, id: \.self) { path in
+                                HStack {
+                                    Image(systemName: "folder")
+                                        .foregroundStyle(AppTheme.accent)
+                                    Text(path)
+                                        .font(AppTheme.Typography.code)
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Spacer()
+                                    Button("移除") {
+                                        store.removeCustomSkillDirectory(path)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.mini)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(AppTheme.subtleSurface)
+                                )
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 2. 远程 Skill 源仓库
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("远程 Skill 源仓库")
+                                .font(AppTheme.Typography.sectionTitle)
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("订阅 GitHub 上的 Skill 集合仓库，支持一键安装到本地 AI 工具目录")
+                                .font(AppTheme.Typography.caption)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer()
+                        Button(store.isSyncingRemoteSkills ? "同步中..." : "同步全部") {
+                            Task { await store.syncAllRemoteSkills() }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(store.isSyncingRemoteSkills)
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField("GitHub 仓库（如 owner/repo）", text: $newSkillSourceRepo)
+                            .textFieldStyle(.roundedBorder)
+                            .font(AppTheme.Typography.code)
+                            .frame(width: 240)
+                        TextField("备注（可选）", text: $newSkillSourceNote)
+                            .textFieldStyle(.roundedBorder)
+                            .font(AppTheme.Typography.body)
+                        Button("+ 添加 Skill 源") {
+                            store.addRemoteSkillSource(repoSlug: newSkillSourceRepo, note: newSkillSourceNote)
+                            newSkillSourceRepo = ""
+                            newSkillSourceNote = ""
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.accent)
+                        .controlSize(.small)
+                        .disabled(newSkillSourceRepo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(store.skillSources.enumerated()), id: \.element.id) { idx, src in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(src.repoSlug)
+                                        .font(AppTheme.Typography.codeMedium)
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                    if !src.note.isEmpty {
+                                        Text(src.note)
+                                            .font(AppTheme.Typography.caption)
+                                            .foregroundStyle(AppTheme.textMuted)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                                Text("\(src.skillCount) 个")
+                                    .font(AppTheme.Typography.code)
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                    .frame(width: 60, alignment: .trailing)
+
+                                Group {
+                                    if let err = src.lastSyncError {
+                                        Text(err)
+                                            .font(AppTheme.Typography.caption)
+                                            .foregroundStyle(AppTheme.statusDanger)
+                                            .lineLimit(1)
+                                    } else if let synced = src.lastSyncedAt {
+                                        Text("同步于 \(StarredRepository.formatRelativeDate(synced))")
+                                            .font(AppTheme.Typography.code)
+                                            .foregroundStyle(AppTheme.statusClean)
+                                    } else {
+                                        Text("未同步")
+                                            .font(AppTheme.Typography.caption)
+                                            .foregroundStyle(AppTheme.textMuted)
+                                    }
+                                }
+                                .frame(width: 150, alignment: .leading)
+
+                                HStack(spacing: 6) {
+                                    Button("同步") {
+                                        Task { await store.syncRemoteSkillSource(src) }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .disabled(store.isSyncingRemoteSkills)
+
+                                    Button("移除") {
+                                        store.removeRemoteSkillSource(src)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
+                            }
+                            .padding(.vertical, 10)
+
+                            if idx < store.skillSources.count - 1 {
+                                Rectangle()
+                                    .fill(AppTheme.subtleBorder)
+                                    .frame(height: 1)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+            }
+            .padding(20)
+        }
     }
 
     // MARK: - Tab 2: AI 助手设置（OpenAI 兼容接口）
@@ -1585,7 +1800,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.1"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息

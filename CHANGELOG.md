@@ -2,6 +2,23 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.5.0] - 2026-12-13
+
+### Added
+- **Skill 管理模块（本地 Skill + 远程 Skill）**：
+  - 侧边栏新增「Skill 管理」分区（`本地 Skill` / `远程 Skill`），支持实时计数与快捷导入/新建入口。
+  - **本地 Skill 扫描与管理**：自动扫描 `~/.claude/skills`、`~/.gemini/config/skills`、`~/.agents/skills`、`~/.cursor/skills`、`~/.codex/skills`、自定义目录及各监控仓库内的项目级 Skill；解析 `SKILL.md` Frontmatter，支持作用域筛选（全部 / 全局 / 项目级）、全文预览、Finder/编辑器快捷打开、从本地目录导入、基于模板新建以及移至废纸篓。
+  - **远程 Skill 源同步与一键安装**：内置 `anthropics/skills` 与 `vercel-labs/agent-skills` 源，支持通过 GitHub Git Trees API 同步发现远程 `SKILL.md` 并一键安装到本地 AI 工具目录。
+  - **偏好设置新增「Skill 源」标签页**：集中管理本机 AI 工具 Skill 目录与远程 GitHub Skill 源仓库。
+
+### Changed
+- **左侧菜单栏按原型精简重构**：移除「远程平台」与「虚拟分组」侧边栏区块，保留「仓库视图 / 远程 Star 仓库 / GitHub 排行榜 / Skill 管理 / 扫描目录」五大分组；「扫描目录」改为单行等宽缩写路径（如 `~/AI`），采用自定义圆角胶囊高亮替代系统蓝条。
+
+### Fixed
+- 修复 macOS `NavigationSplitView` 下侧边栏使用 `ScrollView` 导致的顶部标题栏坐标错位（悬停与点击偏下两行）问题，改为原生 `List(.sidebar)` 搭配无动画局部悬停组件。
+
+---
+
 ## [0.4.1] - 2026-12-13
 
 ### Changed
