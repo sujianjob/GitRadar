@@ -146,122 +146,160 @@ struct LocalSkillCardView: View {
     }
 }
 
-// MARK: - 2. 本地 Skill 右侧详情检查器
+// MARK: - 2. 本地 Skill 右侧详情检查器（含 AI 项目摘要与 SKILL.md 切换）
 struct LocalSkillDetailView: View {
     let skill: LocalSkill
     @ObservedObject var store: RadarStore
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 12) {
-                    let palette = AppTheme.palette(for: skill.name)
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(palette.bg)
-                            .frame(width: 38, height: 38)
-                        Text(skill.monogram)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(palette.fg)
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                // 顶部信息与操作栏
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) {
+                        let palette = AppTheme.palette(for: skill.name)
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(palette.bg)
+                                .frame(width: 38, height: 38)
+                            Text(skill.monogram)
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .foregroundStyle(palette.fg)
+                        }
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(skill.name)
+                                .font(AppTheme.Typography.pageTitle)
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .lineLimit(1)
+
+                            HStack(spacing: 4) {
+                                Text(skill.displayPath)
+                                    .font(AppTheme.Typography.code)
+                                    .foregroundStyle(AppTheme.textMuted)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+
+                                Button {
+                                    ExternalLauncher.copyToPasteboard(skill.directoryPath)
+                                    store.showBanner("已复制路径：\(skill.directoryPath)")
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(AppTheme.textMuted)
+                                }
+                                .buttonStyle(.plain)
+                                .help("复制 Skill 目录路径")
+                            }
+                        }
+
+                        Spacer()
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(skill.name)
-                            .font(AppTheme.Typography.pageTitle)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(1)
-
-                        Text(skill.displayPath)
-                            .font(AppTheme.Typography.code)
-                            .foregroundStyle(AppTheme.textMuted)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-
-                    Spacer()
-                }
-
-                HStack(spacing: 8) {
-                    Button {
-                        ExternalLauncher.openInFinder(path: skill.directoryPath)
-                    } label: {
-                        Label("Finder", systemImage: "folder")
-                            .font(AppTheme.Typography.label)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    if let editor = store.preferredEditor {
+                    HStack(spacing: 8) {
                         Button {
-                            ExternalLauncher.openRepository(path: skill.directoryPath, with: editor)
+                            ExternalLauncher.openInFinder(path: skill.directoryPath)
                         } label: {
-                            Label(editor.name, systemImage: editor.sfSymbol)
+                            Label("Finder", systemImage: "folder")
                                 .font(AppTheme.Typography.label)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+
+                        if let editor = store.preferredEditor {
+                            Button {
+                                ExternalLauncher.openRepository(path: skill.directoryPath, with: editor)
+                            } label: {
+                                Label(editor.name, systemImage: editor.sfSymbol)
+                                    .font(AppTheme.Typography.label)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+
+                        Spacer()
+
+                        Button(role: .destructive) {
+                            store.deleteLocalSkill(skill)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.statusDanger)
+                        }
+                        .buttonStyle(.plain)
+                        .help("将此 Skill 移至废纸篓")
                     }
-
-                    Spacer()
-
-                    Button(role: .destructive) {
-                        store.deleteLocalSkill(skill)
-                    } label: {
-                        Image(systemName: "trash")
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppTheme.statusDanger)
-                    }
-                    .buttonStyle(.plain)
-                    .help("将此 Skill 移至废纸篓")
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(AppTheme.cardBackground)
-
-            Rectangle()
-                .fill(AppTheme.subtleBorder)
-                .frame(height: 1)
-
-            // 元信息条
-            HStack(spacing: 16) {
-                Label(skill.toolName, systemImage: "cube.box")
-                Label(skill.scope, systemImage: "globe")
-                Label("\(skill.fileCount) 个文件", systemImage: "doc.text")
-                Spacer()
-                Text(skill.relativeModifiedTime)
-                    .monospacedDigit()
-            }
-            .font(AppTheme.Typography.code)
-            .foregroundStyle(AppTheme.textMuted)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .background(AppTheme.subtleSurface)
-
-            Rectangle()
-                .fill(AppTheme.subtleBorder)
-                .frame(height: 1)
-
-            // SKILL.md 正文预览
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("SKILL.md")
-                        .font(AppTheme.Typography.label)
-                        .foregroundStyle(AppTheme.textMuted)
-
-                    Text(skill.markdownContent.isEmpty ? "（SKILL.md 内容为空）" : skill.markdownContent)
-                        .font(AppTheme.Typography.body)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineSpacing(5.5)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
+                .frame(width: geo.size.width)
+                .background(AppTheme.cardBackground)
+
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
+
+                // 中部：AI 项目摘要 + SKILL.md 正文（支持中文摘要缓存与按需翻译）
+                ReadmeOverviewSectionView(
+                    repoKey: "skill:local:\(skill.directoryPath)",
+                    repoName: skill.name,
+                    description: skill.description,
+                    language: "AI Agent Skill (\(skill.toolName))",
+                    topics: [skill.scope, skill.toolName],
+                    readmeFileName: "SKILL.md",
+                    readmeExcerpt: ProjectMetadataInspector.buildBriefIntro(from: skill.markdownContent),
+                    readmeFullText: skill.markdownContent,
+                    readmeIsChinese: ProjectMetadataInspector.isPrimarilyChinese(skill.markdownContent),
+                    isHydrating: false,
+                    hideWhenEmpty: false,
+                    docTabTitle: "SKILL.md",
+                    store: store
+                )
+                .frame(width: geo.size.width, height: max(260, geo.size.height * 0.56))
+                .background(AppTheme.cardBackground)
+
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
+
+                // 底部：Skill 元信息卡片
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Skill 元信息")
+                            .font(AppTheme.Typography.label)
+                            .foregroundStyle(AppTheme.textMuted)
+
+                        skillMetaRow(label: "所属工具", value: skill.toolName)
+                        skillMetaRow(label: "作用域", value: skill.isSymlink ? "\(skill.scope)（软链接）" : skill.scope)
+                        skillMetaRow(label: "包含文件", value: "\(skill.fileCount) 个")
+                        skillMetaRow(label: "最近更新", value: skill.relativeModifiedTime)
+                        skillMetaRow(label: "目录路径", value: skill.displayPath)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(width: geo.size.width)
+                .frame(maxHeight: .infinity)
+                .background(AppTheme.cardBackground)
             }
             .background(AppTheme.cardBackground)
         }
-        .background(AppTheme.cardBackground)
+    }
+
+    private func skillMetaRow(label: String, value: String) -> some View {
+        HStack(spacing: 12) {
+            Text(label)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textMuted)
+                .frame(width: 64, alignment: .leading)
+            Text(value)
+                .font(AppTheme.Typography.code)
+                .foregroundStyle(AppTheme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer()
+        }
     }
 }
 
@@ -438,7 +476,7 @@ struct RemoteSkillCardView: View {
     }
 }
 
-// MARK: - 4. 远程 Skill 右侧详情检查器
+// MARK: - 4. 远程 Skill 右侧详情检查器（含 AI 项目摘要与 SKILL.md 切换）
 struct RemoteSkillDetailView: View {
     let skill: RemoteSkill
     let installedLocal: LocalSkill?
@@ -449,96 +487,144 @@ struct RemoteSkillDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 12) {
-                    let palette = AppTheme.palette(for: skill.name)
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(palette.bg)
-                            .frame(width: 38, height: 38)
-                        Text(skill.monogram)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(palette.fg)
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(skill.name)
-                            .font(AppTheme.Typography.pageTitle)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(1)
-
-                        Text(skill.repoSlug)
-                            .font(AppTheme.Typography.code)
-                            .foregroundStyle(AppTheme.textMuted)
-                            .lineLimit(1)
-                    }
-
-                    Spacer()
-                }
-
-                HStack(spacing: 8) {
-                    if let local = installedLocal {
-                        Button {
-                            store.selectedFilter = .localSkills
-                            store.selectedLocalSkillID = local.id
-                        } label: {
-                            Label("已安装 · 查看本地", systemImage: "checkmark.circle.fill")
-                                .font(AppTheme.Typography.label)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(AppTheme.statusClean)
-                        .controlSize(.small)
-                    } else {
-                        Button {
-                            store.installRemoteSkill(skill)
-                        } label: {
-                            Label(isInstalling ? "安装中..." : "一键安装到本地", systemImage: "arrow.down.circle.fill")
-                                .font(AppTheme.Typography.label)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(AppTheme.accent)
-                        .controlSize(.small)
-                        .disabled(isInstalling)
-                    }
-
-                    Button {
-                        ExternalLauncher.openInBrowser(urlString: skill.htmlURL)
-                    } label: {
-                        Label("GitHub", systemImage: "safari")
-                            .font(AppTheme.Typography.label)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(AppTheme.cardBackground)
-
-            Rectangle()
-                .fill(AppTheme.subtleBorder)
-                .frame(height: 1)
-
-            ScrollView {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("远程 SKILL.md 预览")
-                        .font(AppTheme.Typography.label)
-                        .foregroundStyle(AppTheme.textMuted)
+                    HStack(alignment: .top, spacing: 12) {
+                        let palette = AppTheme.palette(for: skill.name)
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(palette.bg)
+                                .frame(width: 38, height: 38)
+                            Text(skill.monogram)
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .foregroundStyle(palette.fg)
+                        }
 
-                    Text(skill.markdownContent ?? skill.description)
-                        .font(AppTheme.Typography.body)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineSpacing(5.5)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(skill.name)
+                                .font(AppTheme.Typography.pageTitle)
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .lineLimit(1)
+
+                            Text(skill.repoSlug)
+                                .font(AppTheme.Typography.code)
+                                .foregroundStyle(AppTheme.textMuted)
+                                .lineLimit(1)
+                        }
+
+                        Spacer()
+                    }
+
+                    HStack(spacing: 8) {
+                        if let local = installedLocal {
+                            Button {
+                                store.selectedFilter = .localSkills
+                                store.selectedLocalSkillID = local.id
+                            } label: {
+                                Label("已安装 · 查看本地", systemImage: "checkmark.circle.fill")
+                                    .font(AppTheme.Typography.label)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppTheme.statusClean)
+                            .controlSize(.small)
+                        } else {
+                            Button {
+                                store.installRemoteSkill(skill)
+                            } label: {
+                                Label(isInstalling ? "安装中..." : "一键安装到本地", systemImage: "arrow.down.circle.fill")
+                                    .font(AppTheme.Typography.label)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppTheme.accent)
+                            .controlSize(.small)
+                            .disabled(isInstalling)
+                        }
+
+                        Button {
+                            ExternalLauncher.openInBrowser(urlString: skill.htmlURL)
+                        } label: {
+                            Label("GitHub", systemImage: "safari")
+                                .font(AppTheme.Typography.label)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
+                .frame(width: geo.size.width)
+                .background(AppTheme.cardBackground)
+
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
+
+                // 中部：AI 项目摘要 + 远程 SKILL.md 预览
+                let fullMarkdown = skill.markdownContent ?? skill.description
+                ReadmeOverviewSectionView(
+                    repoKey: "skill:remote:\(skill.id)",
+                    repoName: skill.name,
+                    description: skill.description,
+                    language: "Remote AI Skill (\(skill.repoSlug))",
+                    topics: [skill.repoSlug],
+                    readmeFileName: "SKILL.md",
+                    readmeExcerpt: ProjectMetadataInspector.buildBriefIntro(from: fullMarkdown),
+                    readmeFullText: fullMarkdown,
+                    readmeIsChinese: ProjectMetadataInspector.isPrimarilyChinese(fullMarkdown),
+                    isHydrating: false,
+                    hideWhenEmpty: false,
+                    docTabTitle: "SKILL.md",
+                    store: store
+                )
+                .frame(width: geo.size.width, height: max(260, geo.size.height * 0.56))
+                .background(AppTheme.cardBackground)
+
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
+
+                // 底部：来源与安装信息
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("远程来源与安装信息")
+                            .font(AppTheme.Typography.label)
+                            .foregroundStyle(AppTheme.textMuted)
+
+                        remoteMetaRow(label: "来源仓库", value: skill.repoSlug)
+                        if !skill.subPath.isEmpty {
+                            remoteMetaRow(label: "子目录", value: skill.subPath)
+                        }
+                        remoteMetaRow(
+                            label: "本机状态",
+                            value: installedLocal != nil ? "已安装 (\(installedLocal!.displayPath))" : "未安装（默认装至 ~/.agents/skills）"
+                        )
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(width: geo.size.width)
+                .frame(maxHeight: .infinity)
+                .background(AppTheme.cardBackground)
             }
             .background(AppTheme.cardBackground)
         }
-        .background(AppTheme.cardBackground)
+    }
+
+    private func remoteMetaRow(label: String, value: String) -> some View {
+        HStack(spacing: 12) {
+            Text(label)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textMuted)
+                .frame(width: 64, alignment: .leading)
+            Text(value)
+                .font(AppTheme.Typography.code)
+                .foregroundStyle(AppTheme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer()
+        }
     }
 }
 

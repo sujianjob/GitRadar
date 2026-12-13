@@ -4,6 +4,7 @@ enum SkillService {
     // MARK: - 1. 扫描本机所有全局与项目级 Skill
     static func scanLocalSkills(
         customDirectories: [String],
+        excludedDefaultDirectories: Set<String> = [],
         repoPaths: [String]
     ) async -> [LocalSkill] {
         await Task.detached(priority: .userInitiated) {
@@ -11,8 +12,8 @@ enum SkillService {
             var seenPaths = Set<String>()
             let fm = FileManager.default
 
-            // 1.1 扫描默认 AI 工具全局 Skill 目录
-            for toolDir in SkillToolDirectory.defaultToolDirectories {
+            // 1.1 扫描默认 AI 工具全局 Skill 目录（跳过用户已移除的目录）
+            for toolDir in SkillToolDirectory.defaultToolDirectories where !excludedDefaultDirectories.contains(toolDir.expandedPath) {
                 let skills = scanDirectory(
                     rootPath: toolDir.expandedPath,
                     scope: "全局",
@@ -36,8 +37,8 @@ enum SkillService {
                 results.append(contentsOf: skills)
             }
 
-            // 1.3 扫描本地 Git 仓库内的项目级 Skill (.claude/skills, .agents/skills, .cursor/skills)
-            let projectSubdirs = [".claude/skills", ".agents/skills", ".cursor/skills"]
+            // 1.3 扫描本地 Git 仓库内的项目级 Skill (.claude/skills, .agents/skills)
+            let projectSubdirs = [".claude/skills", ".agents/skills"]
             for repoPath in repoPaths {
                 let repoName = URL(fileURLWithPath: repoPath).lastPathComponent
                 for sub in projectSubdirs {

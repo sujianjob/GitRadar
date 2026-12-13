@@ -28,9 +28,13 @@ struct PersistedRadarConfig: Codable {
     var aiConfig: AIConfig?
     var skillSources: [RemoteSkillSource]?
     var customSkillDirectories: [String]?
+    var disabledDefaultSkillDirectories: [String]?
+    var appearanceMode: AppAppearanceMode?
+    var accentTheme: AppAccentTheme?
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
+    case appearance = "外观样式"
     case directories = "扫描目录"
     case githubStars = "远程 Star"
     case skills = "Skill 源"
@@ -45,6 +49,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var sfSymbol: String {
         switch self {
+        case .appearance: return "paintbrush"
         case .directories: return "folder"
         case .githubStars: return "star.circle"
         case .skills: return "cube.box"
@@ -95,6 +100,7 @@ final class RadarStore: ObservableObject {
     @Published var remoteSkills: [RemoteSkill] = []
     @Published var skillSources: [RemoteSkillSource] = RemoteSkillSource.defaultSources
     @Published var customSkillDirectories: [String] = []
+    @Published var disabledDefaultSkillDirectories: Set<String> = []
     @Published var selectedLocalSkillID: String? = nil
     @Published var selectedRemoteSkillID: String? = nil
     @Published var localSkillScopeFilter: LocalSkillScopeFilter = .all
@@ -102,6 +108,14 @@ final class RadarStore: ObservableObject {
     @Published var isSyncingRemoteSkills: Bool = false
     @Published var installingRemoteSkillIDs: Set<String> = []
     @Published var showImportCreateSkillSheet: Bool = false
+
+    // 外观与主题样式配置
+    @Published var appearanceMode: AppAppearanceMode = .system
+    @Published var accentTheme: AppAccentTheme = .slateBlue {
+        didSet {
+            AppTheme.currentAccentTheme = accentTheme
+        }
+    }
 
     // 导航与筛选状态
     @Published var selectedFilter: SidebarFilter = .all {
@@ -219,6 +233,10 @@ final class RadarStore: ObservableObject {
                 self.skillSources = savedSkillSources
             }
             self.customSkillDirectories = decoded.customSkillDirectories ?? []
+            self.disabledDefaultSkillDirectories = Set(decoded.disabledDefaultSkillDirectories ?? [])
+            self.appearanceMode = decoded.appearanceMode ?? .system
+            self.accentTheme = decoded.accentTheme ?? .slateBlue
+            AppTheme.currentAccentTheme = self.accentTheme
             return
         }
 
@@ -258,7 +276,10 @@ final class RadarStore: ObservableObject {
             starredSortOption: starredSortOption,
             aiConfig: aiConfig,
             skillSources: skillSources,
-            customSkillDirectories: customSkillDirectories
+            customSkillDirectories: customSkillDirectories,
+            disabledDefaultSkillDirectories: Array(disabledDefaultSkillDirectories),
+            appearanceMode: appearanceMode,
+            accentTheme: accentTheme
         )
         if let data = try? JSONEncoder().encode(cfg) {
             try? data.write(to: configFileURL, options: .atomic)
@@ -2100,10 +2121,6 @@ final class RadarStore: ObservableObject {
 
     var defaultSkillInstallDirectory: String {
         let home = NSHomeDirectory()
-        let claude = "\(home)/.claude/skills"
-        if FileManager.default.fileExists(atPath: "\(home)/.claude") {
-            return claude
-        }
         return "\(home)/.agents/skills"
     }
 
@@ -2115,11 +2132,32 @@ final class RadarStore: ObservableObject {
         localSkills.first { $0.name.caseInsensitiveCompare(skill.name) == .orderedSame }
     }
 
+    var activeDefaultSkillDirectories: [SkillToolDirectory] {
+        SkillToolDirectory.defaultToolDirectories.filter {
+            !disabledDefaultSkillDirectories.contains($0.expandedPath)
+        }
+    }
+
+    func removeDefaultSkillDirectory(_ dir: SkillToolDirectory) {
+        disabledDefaultSkillDirectories.insert(dir.expandedPath)
+        saveConfig()
+        Task { await scanLocalSkills() }
+        showBanner("已移除本地 Skill 目录：\(dir.toolName) (\(dir.displayPath))")
+    }
+
+    func restoreDefaultSkillDirectories() {
+        disabledDefaultSkillDirectories.removeAll()
+        saveConfig()
+        Task { await scanLocalSkills() }
+        showBanner("已恢复全部默认 AI 工具 Skill 目录")
+    }
+
     func scanLocalSkills() async {
         isScanningSkills = true
         let repoPaths = repositories.map(\.path)
         let scanned = await SkillService.scanLocalSkills(
             customDirectories: customSkillDirectories,
+            excludedDefaultDirectories: disabledDefaultSkillDirectories,
             repoPaths: repoPaths
         )
         self.localSkills = scanned

@@ -12,28 +12,22 @@ struct SkillToolDirectory: Identifiable, Hashable, Sendable {
         let home = NSHomeDirectory()
         return [
             SkillToolDirectory(
-                toolName: "Claude Code",
-                displayPath: "~/.claude/skills",
-                expandedPath: "\(home)/.claude/skills",
-                sfSymbol: "terminal"
-            ),
-            SkillToolDirectory(
                 toolName: "Antigravity",
                 displayPath: "~/.gemini/config/skills",
                 expandedPath: "\(home)/.gemini/config/skills",
                 sfSymbol: "cpu"
             ),
             SkillToolDirectory(
+                toolName: "Claude Code",
+                displayPath: "~/.claude/skills",
+                expandedPath: "\(home)/.claude/skills",
+                sfSymbol: "terminal"
+            ),
+            SkillToolDirectory(
                 toolName: "Agents 通用",
                 displayPath: "~/.agents/skills",
                 expandedPath: "\(home)/.agents/skills",
                 sfSymbol: "cube.box"
-            ),
-            SkillToolDirectory(
-                toolName: "Cursor",
-                displayPath: "~/.cursor/skills",
-                expandedPath: "\(home)/.cursor/skills",
-                sfSymbol: "chevron.left.forwardslash.chevron.right"
             ),
             SkillToolDirectory(
                 toolName: "Codex CLI",

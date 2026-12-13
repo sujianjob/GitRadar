@@ -35,95 +35,295 @@ struct SettingsSheetView: View {
     private let availableColors = ["blue", "purple", "orange", "green", "pink", "teal", "indigo", "red"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // MARK: 1. 顶部导航栏：标题 + 极简无框 Tab 栏 + 深炭黑完成按钮
-            HStack(spacing: 16) {
-                Text("偏好设置")
-                    .font(AppTheme.Typography.pageTitle)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .lineLimit(1)
-                    .fixedSize()
+        HStack(spacing: 0) {
+            // MARK: 1. 左侧 macOS 设置导航栏（彻底解决 9 个 Tab 顶部横向溢出拥挤问题）
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Text("偏好设置")
+                        .font(AppTheme.Typography.pageTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 18)
+                .padding(.bottom, 14)
 
-                Spacer(minLength: 8)
-
-                // 顶部 Tab 切换器（4px 栅格无外框胶囊）
-                HStack(spacing: 4) {
-                    ForEach(SettingsTab.allCases) { tab in
-                        let isSelected = store.selectedSettingsTab == tab
-                        Button {
-                            withAnimation(AppTheme.quickMotion) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(SettingsTab.allCases) { tab in
+                            SettingsNavItemButton(
+                                title: tab.rawValue,
+                                icon: tab.sfSymbol,
+                                isSelected: store.selectedSettingsTab == tab
+                            ) {
                                 store.selectedSettingsTab = tab
                             }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: tab.sfSymbol)
-                                    .font(.system(size: 12, weight: isSelected ? .medium : .regular))
-                                Text(tab.rawValue)
-                                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(
-                                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
-                                    .fill(isSelected ? AppTheme.canvasBackground : Color.clear)
-                            )
-                            .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
-                            .contentShape(RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous))
                         }
-                        .buttonStyle(.plain)
-                        .fixedSize(horizontal: true, vertical: true)
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 12)
                 }
-                .fixedSize()
 
-                Spacer(minLength: 8)
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
 
-                Button("完成") {
-                    store.saveConfig()
-                    dismiss()
+                HStack {
+                    Text("GitRadar v\(appVersionString)")
+                        .font(AppTheme.Typography.code)
+                        .foregroundStyle(AppTheme.textMuted)
+                    Spacer()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.secondaryInk)
-                .controlSize(.small)
-                .fixedSize()
-                .keyboardShortcut(.defaultAction)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(AppTheme.cardBackground)
+            .frame(width: 176)
+            .frame(maxHeight: .infinity)
+            .background(AppTheme.canvasBackground)
 
             Rectangle()
                 .fill(AppTheme.subtleBorder)
-                .frame(height: 1)
+                .frame(width: 1)
 
-            // MARK: 2. 主体内容区（统一留白与精致卡片表格布局）
-            Group {
-                switch store.selectedSettingsTab {
-                case .directories:
-                    directoriesTab
-                case .githubStars:
-                    githubStarsTab
-                case .skills:
-                    skillSourcesTab
-                case .ai:
-                    aiSettingsTab
-                case .filter:
-                    FilterRulesContentView(store: store)
-                case .groups:
-                    groupsTab
-                case .gitAndCache:
-                    gitAndCacheTab
-                case .logs:
-                    actionLogsTab
-                case .about:
-                    aboutUsTab
+            // MARK: 2. 右侧主内容区（清晰标题头 + 充裕工作区）
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: store.selectedSettingsTab.sfSymbol)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Text(store.selectedSettingsTab.rawValue)
+                        .font(AppTheme.Typography.pageTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
+
+                    Spacer()
+
+                    Button("完成") {
+                        store.saveConfig()
+                        dismiss()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.secondaryInk)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .keyboardShortcut(.defaultAction)
                 }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
+                .background(AppTheme.cardBackground)
+
+                Rectangle()
+                    .fill(AppTheme.subtleBorder)
+                    .frame(height: 1)
+
+                Group {
+                    switch store.selectedSettingsTab {
+                    case .appearance:
+                        appearanceTab
+                    case .directories:
+                        directoriesTab
+                    case .githubStars:
+                        githubStarsTab
+                    case .skills:
+                        skillSourcesTab
+                    case .ai:
+                        aiSettingsTab
+                    case .filter:
+                        FilterRulesContentView(store: store)
+                    case .groups:
+                        groupsTab
+                    case .gitAndCache:
+                        gitAndCacheTab
+                    case .logs:
+                        actionLogsTab
+                    case .about:
+                        aboutUsTab
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(AppTheme.canvasBackground)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppTheme.canvasBackground)
         }
-        .frame(width: 940, height: 580)
+        .frame(width: 980, height: 600)
+        .background(AppTheme.canvasBackground)
+        .tint(store.accentTheme.accentColor)
+        .preferredColorScheme(store.appearanceMode.preferredColorScheme)
+    }
+
+    // MARK: - Tab 0: 外观与样式设置
+    private var appearanceTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // 1. 外观模式（跟随系统 / 浅色 / 深色）
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("外观模式")
+                            .font(AppTheme.Typography.sectionTitle)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("控制主窗口、侧边栏与弹窗的明暗显示模式，选择后实时生效")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+
+                    HStack(spacing: 12) {
+                        ForEach(AppAppearanceMode.allCases) { mode in
+                            let isSelected = store.appearanceMode == mode
+                            Button {
+                                store.appearanceMode = mode
+                                store.saveConfig()
+                            } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Image(systemName: mode.sfSymbol)
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(isSelected ? store.accentTheme.accentColor : AppTheme.textSecondary)
+                                        Spacer()
+                                        if isSelected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 14))
+                                                .foregroundStyle(store.accentTheme.accentColor)
+                                        }
+                                    }
+                                    Text(mode.rawValue)
+                                        .font(AppTheme.Typography.bodyMedium)
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                    Text(mode.subtitle)
+                                        .font(AppTheme.Typography.caption)
+                                        .foregroundStyle(AppTheme.textMuted)
+                                        .lineLimit(1)
+                                }
+                                .padding(14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(isSelected ? store.accentTheme.accentSubtleColor : AppTheme.subtleSurface)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(isSelected ? store.accentTheme.selectedBorderColor : AppTheme.subtleBorder, lineWidth: isSelected ? 1.5 : 1)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 2. 主题强调色
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("主题强调色")
+                            .font(AppTheme.Typography.sectionTitle)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("应用于主操作按钮、选中卡片描边与关键交互焦点")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        ForEach(AppAccentTheme.allCases) { theme in
+                            let isSelected = store.accentTheme == theme
+                            Button {
+                                store.accentTheme = theme
+                                store.saveConfig()
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Circle()
+                                        .fill(theme.previewSwatch)
+                                        .frame(width: 24, height: 24)
+                                        .overlay(
+                                            Circle()
+                                                .stroke(Color.white.opacity(0.4), lineWidth: 1)
+                                        )
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(theme.rawValue)
+                                            .font(AppTheme.Typography.bodyMedium)
+                                            .foregroundStyle(AppTheme.textPrimary)
+                                        Text(theme.subtitle)
+                                            .font(AppTheme.Typography.caption)
+                                            .foregroundStyle(AppTheme.textMuted)
+                                            .lineLimit(1)
+                                    }
+
+                                    Spacer()
+
+                                    if isSelected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(theme.accentColor)
+                                    }
+                                }
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(isSelected ? theme.accentSubtleColor : AppTheme.subtleSurface)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(isSelected ? theme.selectedBorderColor : AppTheme.subtleBorder, lineWidth: isSelected ? 1.5 : 1)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 3. 看板默认展示形态
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("默认主看板布局")
+                            .font(AppTheme.Typography.bodyMedium)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("设置仓库与 Star 列表默认展示为卡片网格或高密度表格")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    Spacer()
+                    Picker("", selection: $store.viewMode) {
+                        ForEach(DashboardViewMode.allCases, id: \.self) { m in
+                            Text(m.rawValue).tag(m)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 140)
+                    .onChange(of: store.viewMode) { _, _ in
+                        store.saveConfig()
+                    }
+                }
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+            }
+            .padding(20)
+        }
     }
 
     // MARK: - Tab 1: 扫描目录管理
@@ -787,6 +987,13 @@ struct SettingsSheetView: View {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         Spacer()
+                        if !store.disabledDefaultSkillDirectories.isEmpty {
+                            Button("恢复默认") {
+                                store.restoreDefaultSkillDirectories()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
                         Button("+ 自定义目录") {
                             store.promptAddCustomSkillDirectory()
                         }
@@ -794,37 +1001,54 @@ struct SettingsSheetView: View {
                         .controlSize(.small)
                     }
 
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
-                        ForEach(SkillToolDirectory.defaultToolDirectories) { dir in
-                            let exists = FileManager.default.fileExists(atPath: dir.expandedPath)
-                            let count = store.countLocalSkills(in: dir.expandedPath)
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(dir.toolName)
-                                        .font(AppTheme.Typography.bodyMedium)
-                                        .foregroundStyle(AppTheme.textPrimary)
-                                    Spacer()
-                                    Text(exists ? "已发现 \(count)" : "未创建")
+                    if !store.activeDefaultSkillDirectories.isEmpty {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                            ForEach(store.activeDefaultSkillDirectories) { dir in
+                                let exists = FileManager.default.fileExists(atPath: dir.expandedPath)
+                                let count = store.countLocalSkills(in: dir.expandedPath)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Text(dir.toolName)
+                                            .font(AppTheme.Typography.bodyMedium)
+                                            .foregroundStyle(AppTheme.textPrimary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        Text(exists ? "已发现 \(count)" : "未创建")
+                                            .font(AppTheme.Typography.code)
+                                            .monospacedDigit()
+                                            .foregroundStyle(exists ? AppTheme.statusClean : AppTheme.textMuted)
+                                        Button {
+                                            store.removeDefaultSkillDirectory(dir)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(AppTheme.textMuted)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("移除此扫描目录（不会删除磁盘文件）")
+                                    }
+                                    Text(dir.displayPath)
                                         .font(AppTheme.Typography.code)
-                                        .monospacedDigit()
-                                        .foregroundStyle(exists ? AppTheme.statusClean : AppTheme.textMuted)
+                                        .foregroundStyle(AppTheme.textMuted)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
                                 }
-                                Text(dir.displayPath)
-                                    .font(AppTheme.Typography.code)
-                                    .foregroundStyle(AppTheme.textMuted)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+                                .padding(12)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(AppTheme.subtleSurface)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(AppTheme.subtleBorder, lineWidth: 1)
+                                )
                             }
-                            .padding(12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(AppTheme.subtleSurface)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(AppTheme.subtleBorder, lineWidth: 1)
-                            )
                         }
+                    } else if store.customSkillDirectories.isEmpty {
+                        Text("已移除全部默认目录，可点击右上角「恢复默认」或「+ 自定义目录」重新添加")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textMuted)
+                            .padding(.vertical, 8)
                     }
 
                     if !store.customSkillDirectories.isEmpty {
@@ -1800,7 +2024,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.1"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息
@@ -1912,5 +2136,46 @@ struct SettingsSheetView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
+    }
+}
+
+private struct SettingsNavItemButton: View {
+    let title: String
+    let icon: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                    .frame(width: 16)
+                Text(title)
+                    .font(isSelected ? AppTheme.Typography.bodyMedium : AppTheme.Typography.body)
+                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textSecondary)
+                    .lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? AppTheme.elevatedSurface
+                            : (isHovered ? AppTheme.elevatedSurface.opacity(0.55) : Color.clear)
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
 }

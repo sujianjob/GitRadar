@@ -2,6 +2,19 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.5.1] - 2026-12-13
+
+### Added
+- **Skill 详情接入 AI 项目摘要与中文翻译**：本地 Skill 与远程 Skill 右侧检查器统一接入 `ReadmeOverviewSectionView`，默认自动生成并缓存中文结构化项目摘要，支持与 `SKILL.md` 原文及 AI 中文译文一键切换。
+- **偏好设置新增「外观样式」标签页**：支持实时切换外观模式（跟随系统 / 浅色模式 / 深色模式）、4 套主题强调色（经典钢蓝 / 石墨炭黑 / 暖纸陶土 / 森林青绿）以及默认主看板布局，并持久化保存。
+- **本机 Skill 目录支持移除与恢复默认**：在「偏好设置 → Skill 源」中支持单条移除默认本机 AI 工具 Skill 目录（仅移出扫描列表，不删磁盘文件），并提供「恢复默认」一键还原。
+
+### Changed
+- **偏好设置弹窗重构为左侧竖向导航栏**：由顶部横向 Tab 升级为 `176px` 左侧导航栏 + 右侧工作区（`980×600`），彻底解决标签增多后的横向拥挤与裁切问题。
+- **精简默认 Skill 目录与安装路径**：本机默认扫描目录定型为 `Antigravity`（`~/.gemini/config/skills`）、`Claude Code`（`~/.claude/skills`）、`Agents 通用`（`~/.agents/skills`）与 `Codex CLI`（`~/.codex/skills`）；远程 Skill 一键安装默认目标路径统一为 `~/.agents/skills`。
+
+---
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

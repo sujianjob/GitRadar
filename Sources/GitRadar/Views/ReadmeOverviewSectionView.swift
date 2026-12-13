@@ -17,6 +17,7 @@ struct ReadmeOverviewSectionView: View {
     let readmeIsChinese: Bool?
     let isHydrating: Bool
     let hideWhenEmpty: Bool
+    var docTabTitle: String = "README"
     @ObservedObject var store: RadarStore
 
     @State private var activeTab: PanelTab = .summary
@@ -145,7 +146,7 @@ struct ReadmeOverviewSectionView: View {
                         }
                     } label: {
                         VStack(spacing: 8) {
-                            Text(tab.rawValue)
+                            Text(tab == .summary ? tab.rawValue : docTabTitle)
                                 .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
                                 .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
                                 .lineLimit(1)

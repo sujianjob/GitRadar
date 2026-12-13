@@ -1,8 +1,107 @@
 import AppKit
 import SwiftUI
 
+// MARK: - 外观模式（跟随系统 / 浅色 / 深色）
+enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable {
+    case system = "跟随系统"
+    case light = "浅色模式"
+    case dark = "深色模式"
+
+    var id: String { rawValue }
+
+    var sfSymbol: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max"
+        case .dark: return "moon"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .system: return "自动适配 macOS 外观"
+        case .light: return "冷灰与纯白浅色画布"
+        case .dark: return "深石墨低眩光护眼界面"
+        }
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+// MARK: - 主题强调色方案
+enum AppAccentTheme: String, CaseIterable, Identifiable, Codable {
+    case slateBlue = "经典钢蓝"
+    case graphite = "石墨炭黑"
+    case terracotta = "暖纸陶土"
+    case emerald = "森林青绿"
+
+    var id: String { rawValue }
+
+    var subtitle: String {
+        switch self {
+        case .slateBlue: return "GitHub Desktop / Fork 经典风格"
+        case .graphite: return "Linear / Cursor 极简炭黑风格"
+        case .terracotta: return "Stitch 暖极简陶土橙风格"
+        case .emerald: return "柔和低饱和青绿风格"
+        }
+    }
+
+    var accentColor: Color {
+        switch self {
+        case .slateBlue: return Color.adaptive(light: 0x0969DA, dark: 0x3B82F6)
+        case .graphite: return Color.adaptive(light: 0x18181B, dark: 0x52525B)
+        case .terracotta: return Color.adaptive(light: 0xB84A14, dark: 0xD96B27)
+        case .emerald: return Color.adaptive(light: 0x0F7636, dark: 0x22C55E)
+        }
+    }
+
+    var accentHoverColor: Color {
+        switch self {
+        case .slateBlue: return Color.adaptive(light: 0x0757B5, dark: 0x2563EB)
+        case .graphite: return Color.adaptive(light: 0x27272A, dark: 0x71717A)
+        case .terracotta: return Color.adaptive(light: 0x9E3E0F, dark: 0xC25A1C)
+        case .emerald: return Color.adaptive(light: 0x0B5E2B, dark: 0x16A34A)
+        }
+    }
+
+    var accentSubtleColor: Color {
+        switch self {
+        case .slateBlue: return Color.adaptive(light: 0xF4F9FF, dark: 0x1E2736)
+        case .graphite: return Color.adaptive(light: 0xF4F4F5, dark: 0x27272A)
+        case .terracotta: return Color.adaptive(light: 0xFDF3ED, dark: 0x2E2019)
+        case .emerald: return Color.adaptive(light: 0xEEF9F2, dark: 0x182B20)
+        }
+    }
+
+    var selectedBorderColor: Color {
+        switch self {
+        case .slateBlue: return Color.adaptive(light: 0x0969DA, dark: 0x3B82F6)
+        case .graphite: return Color.adaptive(light: 0x18181B, dark: 0xA1A1AA)
+        case .terracotta: return Color.adaptive(light: 0xB84A14, dark: 0xE07A3B)
+        case .emerald: return Color.adaptive(light: 0x0F7636, dark: 0x34D399)
+        }
+    }
+
+    var previewSwatch: Color {
+        switch self {
+        case .slateBlue: return Color(hex: 0x0969DA)
+        case .graphite: return Color(hex: 0x27272A)
+        case .terracotta: return Color(hex: 0xB84A14)
+        case .emerald: return Color(hex: 0x0F7636)
+        }
+    }
+}
+
 // MARK: - GitRadar 自适应 macOS 原生配色体系（浅色：冷灰钢蓝 / 深色：深石墨）
 enum AppTheme {
+    static var currentAccentTheme: AppAccentTheme = .slateBlue
+
     // 核心表面色（自动跟随 macOS 浅色 / 深色外观）
     static let canvasBackground = Color.adaptive(light: 0xF6F8FA, dark: 0x161618)
     static let cardBackground = Color.adaptive(light: 0xFFFFFF, dark: 0x232326)
@@ -18,12 +117,12 @@ enum AppTheme {
     static let hairlineBorder = Color.adaptive(light: 0xD8DEE4, dark: 0x323236)
     static let subtleBorder = Color.adaptive(light: 0xEAEEF2, dark: 0x2A2A2E)
     static let hoverBorder = Color.adaptive(light: 0xB8C2CC, dark: 0x45454B)
-    static let selectedBorder = Color.adaptive(light: 0x0969DA, dark: 0x3B82F6)
+    static var selectedBorder: Color { currentAccentTheme.selectedBorderColor }
 
-    // 品牌与交互主色（经典 GitHub 钢蓝，与警告琥珀色彻底分离）
-    static let accent = Color.adaptive(light: 0x0969DA, dark: 0x3B82F6)
-    static let accentHover = Color.adaptive(light: 0x0757B5, dark: 0x2563EB)
-    static let accentSubtle = Color.adaptive(light: 0xF4F9FF, dark: 0x1E2736)
+    // 品牌与交互主色（支持用户在偏好设置实时切换）
+    static var accent: Color { currentAccentTheme.accentColor }
+    static var accentHover: Color { currentAccentTheme.accentHoverColor }
+    static var accentSubtle: Color { currentAccentTheme.accentSubtleColor }
     static let secondaryInk = Color.adaptive(light: 0x1F2328, dark: 0x3A3A40)
 
     // 语义状态色（浅/深双模式高对比度）
