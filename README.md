@@ -1,12 +1,12 @@
 # GitRadar
 
-![Version](https://img.shields.io/badge/version-v0.4.0-blue)
+![Version](https://img.shields.io/badge/version-v0.5.1-blue)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014.0%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **macOS 原生全平台本地 Git 仓库全景管理工具。**  
-基于 `Swift 6 + SwiftUI` 构建，统一扫描与管理散落在本机多个目录下的所有 Git 仓库，同时集成远程 GitHub Star 追踪与实时仓库排行榜。
+基于 `Swift 6 + SwiftUI` 构建，统一扫描与管理散落在本机多个目录下的所有 Git 仓库，同时集成远程 GitHub Star 追踪、实时仓库排行榜与 AI Skill 管理。
 
 ---
 
@@ -18,8 +18,10 @@
 | **全平台识别** | 自动识别 GitHub、GitLab、Gitee、Bitbucket、Gitea/Codeberg、CNB/Coding、自建 Git 与纯本地仓库。 |
 | **远程 Star 追踪** | 支持配置多个 GitHub 账号与 Token，自动同步全部 Star 仓库、追踪近期版本更新，并支持设置默认目录一键 Clone。 |
 | **GitHub 排行榜** | 内置 **Trending 趋势热榜**、**新晋黑马榜**、**AI / Agent 专题榜** 与 **全站 Star 总榜**，支持按日/周/月及编程语言筛选，并与本机已克隆及已 Star 状态实时联动。 |
+| **Skill 管理** | 统一扫描与管理 `Antigravity`、`Claude Code`、`Agents 通用`、`Codex CLI`、自定义目录及仓库内项目级 `SKILL.md`；支持订阅远程 GitHub Skill 源、一键安装至 `~/.agents/skills`、本地导入/模板新建及 AI 项目摘要预览。 |
 | **过滤与屏蔽** | 支持按远程域名（如自建 Gitea/GitLab）、组织（Owner/Org）或仓库一键隐藏，提供「未过滤 / 已过滤」双表管理。 |
-| **AI 摘要与中文 README** | 支持 OpenAI 兼容接口（可自动获取模型列表），右侧默认展示 AI 中文项目摘要并持久化缓存；README 自动优先探测中文版本，支持按需手动 AI 翻译。 |
+| **AI 摘要与中文 README** | 支持 OpenAI 兼容接口（可自动获取模型列表），右侧默认展示仓库与 Skill 的 AI 中文项目摘要并持久化缓存；README / `SKILL.md` 自动优先探测中文版本，支持按需手动 AI 翻译。 |
+| **外观与主题样式** | 支持跟随 macOS 系统外观、浅色模式与深色模式实时切换，内置经典钢蓝、石墨炭黑、暖纸陶土、森林青绿 4 套主题强调色与卡片/表格布局偏好。 |
 | **状态与详情** | 实时展示未提交改动、领先/落后提交数、分支状态、最新 Release 动态与项目 `README` 简介预览。 |
 | **快捷打开** | 支持一键打开 `Finder`、远程主页，右键菜单支持在 **VS Code** 与 **Antigravity IDE** 中打开项目。 |
 | **分级安全确认** | 单项目 `Fetch / Pull / Push` 一键确认；批量 `Fetch / Pull` 采用三步递进确认，防止误操作。 |
@@ -30,7 +32,7 @@
 
 ### 1. DMG 安装（推荐）
 
-1. 从 Releases 下载 `GitRadar-v0.4.0.dmg`，将 `GitRadar.app` 拖入 `/Applications`（应用程序）。
+1. 从 Releases 下载 `GitRadar-v0.5.1.dmg`，将 `GitRadar.app` 拖入 `/Applications`（应用程序）。
 2. 由于项目未购买 Apple 开发者证书公证，首次打开若提示 **「已损坏，无法打开」** 或 **「无法验证开发者」**，请在终端执行以下命令解除隔离限制：
 
 ```bash
