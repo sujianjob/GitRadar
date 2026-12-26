@@ -7,11 +7,12 @@ struct RankedRepoDetailView: View {
     @ObservedObject var store: RadarStore
 
     enum RankedInspectorTab: String, CaseIterable {
+        case radar = "雷达评估"
         case release = "最新版本动态"
         case metadata = "仓库与克隆"
     }
 
-    @State private var selectedTab: RankedInspectorTab = .release
+    @State private var selectedTab: RankedInspectorTab = .radar
 
     var isCloning: Bool {
         store.cloningStarredIDs.contains(repo.id)
@@ -60,6 +61,10 @@ struct RankedRepoDetailView: View {
                 // MARK: 3. 下方标签页切换器（编辑风底线 Tab）
                 HStack(spacing: 20) {
                     rankedInspectorTabButton(
+                        title: repo.radarEvaluation != nil ? "雷达评估 (\(repo.radarEvaluation!.totalScore)分)" : "雷达评估",
+                        tab: .radar
+                    )
+                    rankedInspectorTabButton(
                         title: repo.latestReleaseTag != nil ? "Release (\(repo.latestReleaseTag!))" : "最新版本动态",
                         tab: .release
                     )
@@ -81,6 +86,8 @@ struct RankedRepoDetailView: View {
                 // MARK: 4. 下方详情内容区
                 Group {
                     switch selectedTab {
+                    case .radar:
+                        radarEvaluationTab
                     case .release:
                         releaseDetailTab
                     case .metadata:
@@ -221,6 +228,15 @@ struct RankedRepoDetailView: View {
 
                 compactActionButton(title: "GitHub 主页", icon: "safari") {
                     ExternalLauncher.openInBrowser(urlString: repo.htmlURL)
+                }
+
+                let isShortlisted = store.radarShortlistIDs.contains(repo.id)
+                compactActionButton(
+                    title: isShortlisted ? "待测中" : "加入待测",
+                    icon: isShortlisted ? "bookmark.fill" : "bookmark",
+                    highlightColor: isShortlisted ? AppTheme.accent : nil
+                ) {
+                    store.toggleRadarShortlist(repo)
                 }
 
                 Spacer(minLength: 4)
@@ -508,6 +524,129 @@ struct RankedRepoDetailView: View {
             .padding(.leading, 16)
             .padding(.trailing, 20)
             .padding(.vertical, 12)
+        }
+    }
+
+    // MARK: - 雷达评估 Tab（零 Token 本地 9 维证据模型 + 部署门槛 + 风险与实测建议）
+    private var radarEvaluationTab: some View {
+        let eval = repo.radarEvaluation ?? RepoScoringService.evaluate(repo: repo, tracks: store.radarTrackPresets)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // 1. 部署门槛分级卡片
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("部署门槛：\(eval.deployTier.badgeText)")
+                            .font(AppTheme.Typography.sectionTitle)
+                            .foregroundStyle(eval.deployTier == .a ? AppTheme.statusClean : AppTheme.textPrimary)
+                        Spacer()
+                        Text("\(eval.totalScore) / 100")
+                            .font(AppTheme.Typography.codeMedium)
+                            .monospacedDigit()
+                            .foregroundStyle(eval.totalScore >= 75 ? AppTheme.statusClean : AppTheme.accent)
+                    }
+                    Text(eval.deployReason)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: AppTheme.panelRadius, style: .continuous)
+                        .fill(AppTheme.subtleSurface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: AppTheme.panelRadius, style: .continuous)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 2. 拦截 / 风险提示
+                if !eval.penaltyReason.isEmpty {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(eval.isBlocked ? AppTheme.statusDanger : AppTheme.statusDirty)
+                            .padding(.top, 2)
+                        Text(eval.penaltyReason)
+                            .font(AppTheme.Typography.body)
+                            .foregroundStyle(eval.isBlocked ? AppTheme.statusDanger : AppTheme.statusDirty)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                            .fill((eval.isBlocked ? AppTheme.statusDanger : AppTheme.statusDirty).opacity(0.08))
+                    )
+                }
+
+                // 3. 多维本地证据评分条
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("本地证据评分拆解")
+                            .font(AppTheme.Typography.sectionTitle)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        Text("赛道：\(eval.primaryTrack)")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textMuted)
+                    }
+
+                    ForEach(eval.breakdown) { dim in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(dim.label)
+                                    .font(AppTheme.Typography.label)
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Spacer()
+                                Text("\(dim.score) / \(dim.maxScore)")
+                                    .font(AppTheme.Typography.code)
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            GeometryReader { barGeo in
+                                let ratio = dim.maxScore > 0 ? min(1.0, max(0.0, Double(dim.score) / Double(dim.maxScore))) : 0
+                                ZStack(alignment: .leading) {
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(AppTheme.elevatedSurface)
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(AppTheme.accent)
+                                        .frame(width: barGeo.size.width * ratio)
+                                }
+                            }
+                            .frame(height: 5)
+
+                            Text(dim.reason)
+                                .font(AppTheme.Typography.caption)
+                                .foregroundStyle(AppTheme.textMuted)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+
+                // 4. 协议边界与脱敏实测建议
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("协议边界与实测建议")
+                        .font(AppTheme.Typography.sectionTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
+
+                    if !eval.caveats.isEmpty {
+                        Text("边界：\(eval.caveats)")
+                            .font(AppTheme.Typography.body)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineSpacing(3)
+                    }
+
+                    Text("实测建议：\(eval.testHint)")
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineSpacing(3)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: AppTheme.panelRadius, style: .continuous)
+                        .fill(AppTheme.subtleSurface)
+                )
+            }
+            .padding(16)
         }
     }
 

@@ -23,6 +23,9 @@ struct GitRadarApp: App {
                 .frame(minWidth: 1020, idealWidth: 1280, minHeight: 660, idealHeight: 800)
                 .tint(store.accentTheme.accentColor)
                 .preferredColorScheme(store.appearanceMode.preferredColorScheme)
+                .onAppear {
+                    store.updateApplicationIcon()
+                }
         }
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {

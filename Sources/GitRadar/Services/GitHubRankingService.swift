@@ -33,6 +33,9 @@ enum GitHubRankingService {
             let login: String
             let avatar_url: String?
         }
+        struct LicenseDTO: Decodable {
+            let spdx_id: String?
+        }
         let id: Int
         let name: String
         let full_name: String
@@ -45,6 +48,11 @@ enum GitHubRankingService {
         let topics: [String]?
         let stargazers_count: Int?
         let forks_count: Int?
+        let open_issues_count: Int?
+        let size: Int?
+        let homepage: String?
+        let archived: Bool?
+        let license: LicenseDTO?
         let default_branch: String?
         let created_at: String?
         let pushed_at: String?
@@ -60,14 +68,29 @@ enum GitHubRankingService {
         return "\(board.rawValue)_\(periodPart)_\(langPart)"
     }
 
-    // MARK: - 统一入口：拉取四大排行榜
+    // MARK: - 统一入口：拉取五大排行榜
     static func fetchRanking(
         board: GitHubRankingBoard,
         period: GitHubRankingPeriod,
         language: GitHubRankingLanguage,
-        token: String?
+        token: String?,
+        tracks: [RadarTrackPreset] = RadarTrackPreset.defaults,
+        minStars: Int = 90
     ) async throws -> RankingFetchResult {
         switch board {
+        case .dailyRadar:
+            let items = try await fetchDailyRadar(
+                period: period,
+                language: language,
+                tracks: tracks,
+                minStars: minStars,
+                token: token
+            )
+            return RankingFetchResult(
+                items: items,
+                sourceLabel: "每日新星雷达 · ≥\(minStars) ★ · 反刷星"
+            )
+
         case .trending:
             // 优先通过 GitHub Trending 页面解析真实热榜与今日/本周新增 Star；失败时无缝降级到 Search API
             if let htmlItems = try? await fetchGitHubTrendingHTML(period: period, language: language),
@@ -245,10 +268,100 @@ enum GitHubRankingService {
                 readmeExcerpt: nil,
                 readmeFullText: nil
             )
-            results.append(item)
+            var scored = item
+            scored.radarEvaluation = RepoScoringService.evaluate(repo: scored, tracks: RadarTrackPreset.defaults)
+            results.append(scored)
         }
 
         return results
+    }
+
+    // MARK: - 0. 每日新星雷达（近 N 天新建 + >= minStars + 智能赛道归属 + 反刷星）
+    private static func fetchDailyRadar(
+        period: GitHubRankingPeriod,
+        language: GitHubRankingLanguage,
+        tracks: [RadarTrackPreset],
+        minStars: Int,
+        token: String?
+    ) async throws -> [RankedRepository] {
+        let primaryDays: Int = {
+            switch period {
+            case .daily: return 7
+            case .weekly: return 14
+            case .monthly: return 30
+            }
+        }()
+        let fallbackDays = min(primaryDays * 2, 30)
+
+        func buildQuery(days: Int) -> String {
+            let since = dateString(daysAgo: days)
+            var q = "created:>\(since) stars:>=\(minStars) is:public fork:false"
+            if language != .all {
+                q += " language:\"\(language.rawValue)\""
+            }
+            return q
+        }
+
+        var dtos = try await performSearchQuery(query: buildQuery(days: primaryDays), perPage: 80, token: token)
+        // 若近 7 天窗口结果偏少，仅适度放宽创建时间窗口，绝不放宽 minStars 与反刷星底线
+        if dtos.count < 15 && fallbackDays > primaryDays {
+            if let wider = try? await performSearchQuery(query: buildQuery(days: fallbackDays), perPage: 80, token: token) {
+                var seen = Set(dtos.map { $0.full_name.lowercased() })
+                for dto in wider where !seen.contains(dto.full_name.lowercased()) {
+                    seen.insert(dto.full_name.lowercased())
+                    dtos.append(dto)
+                }
+            }
+        }
+
+        let effectiveTracks = tracks.isEmpty ? RadarTrackPreset.defaults : tracks
+
+        var built: [RankedRepository] = dtos.enumerated().map { idx, dto in
+            let created = parseISO8601(dto.created_at)
+            let stars = dto.stargazers_count ?? 0
+            let ageDays = max(1, Int(Date().timeIntervalSince(created ?? Date()) / 86_400))
+            let perDay = max(1, stars / ageDays)
+            let badge = "新建 \(ageDays) 天 · 日均 +\(formatNumberWithComma(perDay)) ★"
+
+            var item = buildRankedRepo(
+                from: dto,
+                rank: idx + 1,
+                deltaBadgeText: badge,
+                periodDelta: perDay,
+                tracks: effectiveTracks
+            )
+
+            // 按最高关键词命中数归属最契合赛道，避免顺序抢占
+            let text = "\(dto.name) \(dto.description ?? "") \((dto.topics ?? []).joined(separator: " "))"
+            var bestTrack: RadarTrackPreset? = nil
+            var bestHits = 0
+            for t in effectiveTracks {
+                let hits = RepoScoringService.matchKeywords(in: text, keywords: t.keywords).count
+                if hits > bestHits {
+                    bestHits = hits
+                    bestTrack = t
+                }
+            }
+            item.radarTrackKey = bestTrack?.key ?? "other"
+            item.radarTrackTitle = bestTrack?.title ?? "综合新星"
+            item.radarEvaluation = RepoScoringService.evaluate(repo: item, tracks: effectiveTracks)
+            return item
+        }
+
+        // 默认按流速降序排列，重排 rank
+        built.sort {
+            if ($0.isSuspectedSpam == true) != ($1.isSuspectedSpam == true) {
+                return ($0.isSuspectedSpam != true)
+            }
+            let v0 = RepoScoringService.effectiveDailyVelocity(for: $0)
+            let v1 = RepoScoringService.effectiveDailyVelocity(for: $1)
+            if v0 != v1 { return v0 > v1 }
+            return $0.stargazersCount > $1.stargazersCount
+        }
+        for i in built.indices {
+            built[i].rank = i + 1
+        }
+        return built
     }
 
     // MARK: - 2. Trending 回退通道（当网页不可达时使用 Search API）
@@ -296,7 +409,7 @@ enum GitHubRankingService {
             }
         }()
         let sinceDateStr = dateString(daysAgo: days)
-        var query = "created:>\(sinceDateStr) stars:>20"
+        var query = "created:>\(sinceDateStr) stars:>20 is:public fork:false"
         if language != .all {
             query += " language:\"\(language.rawValue)\""
         }
@@ -456,7 +569,8 @@ enum GitHubRankingService {
         from dto: SearchRepoDTO,
         rank: Int,
         deltaBadgeText: String,
-        periodDelta: Int?
+        periodDelta: Int?,
+        tracks: [RadarTrackPreset] = RadarTrackPreset.defaults
     ) -> RankedRepository {
         let cloneURL = dto.clone_url ?? "https://github.com/\(dto.full_name).git"
         let sshURL = dto.ssh_url ?? "git@github.com:\(dto.full_name).git"
@@ -467,7 +581,18 @@ enum GitHubRankingService {
             .appendingPathComponent("\(GitProvider.github.rawValue)_\(safeOwner).png")
         let cachedAvatarPath = FileManager.default.fileExists(atPath: cachedFile.path) ? cachedFile.path : nil
 
-        return RankedRepository(
+        let spamCheck = RepoScoringService.detectSpam(
+            name: dto.name,
+            owner: dto.owner.login,
+            description: dto.description,
+            forks: dto.forks_count ?? 0,
+            openIssues: dto.open_issues_count,
+            sizeKB: dto.size,
+            homepage: dto.homepage,
+            topics: dto.topics ?? []
+        )
+
+        var repo = RankedRepository(
             rank: rank,
             name: dto.name,
             owner: dto.owner.login,
@@ -493,8 +618,17 @@ enum GitHubRankingService {
             latestReleaseBody: nil,
             latestReleaseHTMLURL: nil,
             readmeExcerpt: nil,
-            readmeFullText: nil
+            readmeFullText: nil,
+            openIssuesCount: dto.open_issues_count,
+            repoSizeKB: dto.size,
+            homepageURL: dto.homepage,
+            licenseSPDX: dto.license?.spdx_id,
+            isArchived: dto.archived,
+            isSuspectedSpam: spamCheck.isSpam,
+            spamReason: spamCheck.reason
         )
+        repo.radarEvaluation = RepoScoringService.evaluate(repo: repo, tracks: tracks)
+        return repo
     }
 
     private static func extractRepoFullName(from block: String) -> String? {

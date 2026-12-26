@@ -403,6 +403,7 @@ struct GitRepository: Identifiable, Hashable, Codable {
 
 // MARK: - GitHub 排行榜类型与筛选枚举
 enum GitHubRankingBoard: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case dailyRadar = "daily_radar"
     case trending = "trending"
     case breakout = "breakout"
     case aiAgent = "ai_agent"
@@ -412,6 +413,7 @@ enum GitHubRankingBoard: String, Codable, CaseIterable, Identifiable, Hashable, 
 
     var title: String {
         switch self {
+        case .dailyRadar: return "每日新星雷达"
         case .trending: return "Trending 趋势热榜"
         case .breakout: return "新晋黑马榜"
         case .aiAgent: return "AI / Agent 专题"
@@ -421,6 +423,7 @@ enum GitHubRankingBoard: String, Codable, CaseIterable, Identifiable, Hashable, 
 
     var subtitle: String {
         switch self {
+        case .dailyRadar: return "近 7 天新星 · 反刷星 · 赛道去重"
         case .trending: return "日 / 周 / 月飙升"
         case .breakout: return "近期新建高增长"
         case .aiAgent: return "LLM · MCP · Skill"
@@ -430,6 +433,7 @@ enum GitHubRankingBoard: String, Codable, CaseIterable, Identifiable, Hashable, 
 
     var sfSymbol: String {
         switch self {
+        case .dailyRadar: return "dot.radiowaves.left.and.right"
         case .trending: return "flame.fill"
         case .breakout: return "bolt.horizontal.circle.fill"
         case .aiAgent: return "cpu"
@@ -439,7 +443,7 @@ enum GitHubRankingBoard: String, Codable, CaseIterable, Identifiable, Hashable, 
 
     var supportsPeriodFilter: Bool {
         switch self {
-        case .trending, .breakout, .aiAgent:
+        case .dailyRadar, .trending, .breakout, .aiAgent:
             return true
         case .allTime:
             return false
@@ -456,6 +460,12 @@ enum GitHubRankingPeriod: String, Codable, CaseIterable, Identifiable, Hashable,
 
     func label(for board: GitHubRankingBoard) -> String {
         switch board {
+        case .dailyRadar:
+            switch self {
+            case .daily: return "近 7 天"
+            case .weekly: return "近 14 天"
+            case .monthly: return "近 30 天"
+            }
         case .trending:
             switch self {
             case .daily: return "今日"
@@ -606,6 +616,46 @@ enum StarredRepoSortOption: String, Codable, CaseIterable, Sendable {
     case recentlyUpdated = "按最近更新排序"
     case starsDesc = "按 Star 热度排序"
     case nameAsc = "按项目名称 (A-Z)"
+}
+
+enum StarredAutoSyncInterval: String, Codable, CaseIterable, Identifiable, Sendable {
+    case off = "off"
+    case every2Hours = "2h"
+    case every6Hours = "6h"
+    case every12Hours = "12h"
+    case daily = "24h"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .off: return "关闭（仅手动）"
+        case .every2Hours: return "每 2 小时"
+        case .every6Hours: return "每 6 小时（推荐）"
+        case .every12Hours: return "每 12 小时"
+        case .daily: return "每天一次 (24h)"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .off: return "定时：关"
+        case .every2Hours: return "每 2h"
+        case .every6Hours: return "每 6h"
+        case .every12Hours: return "每 12h"
+        case .daily: return "每 24h"
+        }
+    }
+
+    var timeInterval: TimeInterval? {
+        switch self {
+        case .off: return nil
+        case .every2Hours: return 2 * 3600
+        case .every6Hours: return 6 * 3600
+        case .every12Hours: return 12 * 3600
+        case .daily: return 24 * 3600
+        }
+    }
 }
 
 struct StarredRepository: Identifiable, Codable, Hashable, Sendable {
@@ -763,6 +813,20 @@ struct RankedRepository: Identifiable, Codable, Hashable, Sendable {
     var readmeExcerpt: String?
     var readmeFullText: String?
     var readmeIsChinese: Bool? = nil
+
+    // 每日新星雷达扩展字段（向后兼容旧缓存，全部设为 Optional）
+    var openIssuesCount: Int? = nil
+    var repoSizeKB: Int? = nil
+    var homepageURL: String? = nil
+    var licenseSPDX: String? = nil
+    var isArchived: Bool? = nil
+    var radarTrackKey: String? = nil
+    var radarTrackTitle: String? = nil
+    var streakDays: Int? = nil
+    var realDailyStarsGain: Int? = nil
+    var isSuspectedSpam: Bool? = nil
+    var spamReason: String? = nil
+    var radarEvaluation: RadarEvaluation? = nil
 
     var techStack: ProjectTechStack {
         let lang = (language ?? "").lowercased()

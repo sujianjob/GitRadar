@@ -26,7 +26,7 @@ func drawIcon(size: Int) -> NSImage {
     let rect = CGRect(x: pad, y: pad, width: s - pad * 2, height: s - pad * 2)
     let corner = rect.width * 0.225
 
-    // 1. 圆角深色雷达背景
+    // 1. 圆角浅色 macOS 原生质感背景（未启动时在浅色桌面与 Finder 中保持清爽协调，启动后自动随外观模式实时切换）
     let bgPath = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
     ctx.saveGState()
     ctx.addPath(bgPath)
@@ -34,8 +34,8 @@ func drawIcon(size: Int) -> NSImage {
 
     let colorSpace = CGColorSpaceCreateDeviceRGB()
     let bgColors = [
-        CGColor(red: 0.06, green: 0.10, blue: 0.18, alpha: 1.0),
-        CGColor(red: 0.09, green: 0.18, blue: 0.32, alpha: 1.0)
+        CGColor(red: 0.99, green: 0.995, blue: 1.0, alpha: 1.0),
+        CGColor(red: 0.91, green: 0.94, blue: 0.98, alpha: 1.0)
     ] as CFArray
     if let grad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 1.0]) {
         ctx.drawLinearGradient(
@@ -59,7 +59,7 @@ func drawIcon(size: Int) -> NSImage {
         clockwise: false
     )
     ctx.closePath()
-    ctx.setFillColor(CGColor(red: 0.15, green: 0.82, blue: 0.65, alpha: 0.26))
+    ctx.setFillColor(CGColor(red: 0.04, green: 0.41, blue: 0.85, alpha: 0.16))
     ctx.fillPath()
     ctx.restoreGState()
 
@@ -67,8 +67,8 @@ func drawIcon(size: Int) -> NSImage {
     for factor in [0.16, 0.28, 0.40] {
         let r = rect.width * CGFloat(factor)
         let ringRect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-        ctx.setStrokeColor(CGColor(red: 0.30, green: 0.78, blue: 0.95, alpha: 0.28))
-        ctx.setLineWidth(max(1.5, s * 0.008))
+        ctx.setStrokeColor(CGColor(red: 0.04, green: 0.41, blue: 0.85, alpha: 0.20))
+        ctx.setLineWidth(max(1.5, s * 0.0085))
         ctx.strokeEllipse(in: ringRect)
     }
 
@@ -78,8 +78,8 @@ func drawIcon(size: Int) -> NSImage {
     let pMainTop = CGPoint(x: s * 0.38, y: s * 0.72)
     let pBranchNode = CGPoint(x: s * 0.64, y: s * 0.62)
 
-    ctx.setStrokeColor(CGColor(red: 0.24, green: 0.88, blue: 0.72, alpha: 0.95))
-    ctx.setLineWidth(max(2.0, s * 0.036))
+    ctx.setStrokeColor(CGColor(red: 0.04, green: 0.41, blue: 0.85, alpha: 0.96))
+    ctx.setLineWidth(max(2.0, s * 0.038))
     ctx.setLineCap(.round)
 
     // 主干线
@@ -88,7 +88,7 @@ func drawIcon(size: Int) -> NSImage {
     ctx.strokePath()
 
     // 分支曲线
-    ctx.setStrokeColor(CGColor(red: 0.35, green: 0.68, blue: 1.0, alpha: 0.95))
+    ctx.setStrokeColor(CGColor(red: 0.09, green: 0.62, blue: 0.52, alpha: 0.96))
     ctx.move(to: pMainMid)
     ctx.addCurve(
         to: pBranchNode,
@@ -99,26 +99,26 @@ func drawIcon(size: Int) -> NSImage {
 
     // 节点圆点
     let nodes: [(CGPoint, CGColor)] = [
-        (pMainBottom, CGColor(red: 0.24, green: 0.88, blue: 0.72, alpha: 1.0)),
-        (pMainMid, CGColor(red: 0.24, green: 0.88, blue: 0.72, alpha: 1.0)),
-        (pMainTop, CGColor(red: 0.24, green: 0.88, blue: 0.72, alpha: 1.0)),
-        (pBranchNode, CGColor(red: 1.0, green: 0.62, blue: 0.22, alpha: 1.0))
+        (pMainBottom, CGColor(red: 0.04, green: 0.41, blue: 0.85, alpha: 1.0)),
+        (pMainMid, CGColor(red: 0.04, green: 0.41, blue: 0.85, alpha: 1.0)),
+        (pMainTop, CGColor(red: 0.04, green: 0.41, blue: 0.85, alpha: 1.0)),
+        (pBranchNode, CGColor(red: 0.88, green: 0.48, blue: 0.10, alpha: 1.0))
     ]
-    let nodeR = s * 0.048
+    let nodeR = s * 0.049
     for (pt, color) in nodes {
         let nr = CGRect(x: pt.x - nodeR, y: pt.y - nodeR, width: nodeR * 2, height: nodeR * 2)
         ctx.setFillColor(color)
         ctx.fillEllipse(in: nr)
-        ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.9))
-        ctx.setLineWidth(max(1.5, s * 0.012))
+        ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.98))
+        ctx.setLineWidth(max(1.5, s * 0.014))
         ctx.strokeEllipse(in: nr)
     }
 
     ctx.restoreGState()
 
-    // 5. 外框高光描边
+    // 5. 外框极细描边
     ctx.addPath(bgPath)
-    ctx.setStrokeColor(CGColor(red: 0.45, green: 0.80, blue: 1.0, alpha: 0.35))
+    ctx.setStrokeColor(CGColor(red: 0.74, green: 0.80, blue: 0.88, alpha: 0.72))
     ctx.setLineWidth(max(1.5, s * 0.01))
     ctx.strokePath()
 

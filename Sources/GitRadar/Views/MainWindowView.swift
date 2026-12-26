@@ -79,6 +79,9 @@ struct MainWindowView: View {
         .sheet(isPresented: $store.showImportCreateSkillSheet) {
             ImportCreateSkillSheet(store: store)
         }
+        .sheet(isPresented: $store.showAddRadarTrackSheet) {
+            AddRadarTrackSheet(store: store)
+        }
         .sheet(item: $store.pendingConfirmation) { confirmation in
             TripleConfirmSheet(
                 confirmation: confirmation,
@@ -298,6 +301,39 @@ struct MainWindowView: View {
                     .fixedSize()
                     .disabled(store.isFetchingRanking)
                     .help("立即从 GitHub 拉取最新排行榜数据")
+
+                    Menu {
+                        Button {
+                            store.exportCurrentRankingReport(format: .markdown)
+                        } label: {
+                            Label("导出 Markdown 日报（飞书 / Obsidian）", systemImage: "doc.plaintext")
+                        }
+                        Button {
+                            store.exportCurrentRankingReport(format: .offlineHTML)
+                        } label: {
+                            Label("导出单文件离线 HTML（可直推 Pages）", systemImage: "globe")
+                        }
+                        if !store.radarIgnoredIDs.isEmpty {
+                            Divider()
+                            Button {
+                                store.restoreAllIgnoredRankedRepositories()
+                            } label: {
+                                Label("恢复 \(store.radarIgnoredIDs.count) 个已忽略项目", systemImage: "arrow.uturn.backward")
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 10.5))
+                            Text("导出日报")
+                                .font(.system(size: 11, weight: .medium))
+                                .lineLimit(1)
+                        }
+                    }
+                    .menuStyle(.borderedButton)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .help("复用本地 AI 摘要与雷达评分导出日报")
                 } else if store.selectedFilter.isStarredSection {
                     // 默认 Clone 目录状态按钮（点击直接打开「设置 → 远程 Star」配置或选择目录）
                     Button {
@@ -381,6 +417,37 @@ struct MainWindowView: View {
                     .fixedSize()
                     .disabled(store.isSyncingStars)
                     .help("从 GitHub 同步最新 Star 仓库数据")
+
+                    Menu {
+                        ForEach(StarredAutoSyncInterval.allCases) { interval in
+                            Button {
+                                store.setStarredAutoSyncInterval(interval)
+                            } label: {
+                                if store.starredAutoSyncInterval == interval {
+                                    Label(interval.displayName, systemImage: "checkmark")
+                                } else {
+                                    Text(interval.displayName)
+                                }
+                            }
+                        }
+                        if let nextStr = store.formattedNextStarredAutoSync {
+                            Divider()
+                            Text("下次自动拉取：约 \(nextStr)")
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: store.starredAutoSyncInterval == .off ? "clock" : "clock.arrow.circlepath")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(store.starredAutoSyncInterval == .off ? AppTheme.textMuted : AppTheme.accent)
+                            Text(store.starredAutoSyncInterval.shortLabel)
+                                .font(.system(size: 11, weight: .medium))
+                                .lineLimit(1)
+                        }
+                    }
+                    .menuStyle(.borderedButton)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .help(store.formattedNextStarredAutoSync.map { "后台定时静默拉取全部远程 Star（下次约 \($0)）" } ?? "配置全部远程 Star 的后台定时拉取频率")
 
                     Picker("", selection: $store.starredSortOption) {
                         ForEach(StarredRepoSortOption.allCases, id: \.self) { opt in
@@ -531,7 +598,198 @@ struct MainWindowView: View {
                     }
                 }
             }
+
+            // 排行榜次级雷达控制条：赛道筛选、历史快照日期、防霸榜排序、反刷星与待测过滤
+            if let rankingBoard = store.selectedFilter.rankingBoard {
+                rankingRadarSubBar(board: rankingBoard)
+            }
         }
+    }
+
+    @ViewBuilder
+    private func rankingRadarSubBar(board: GitHubRankingBoard) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if board == .dailyRadar {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        radarTrackChip(
+                            title: "全部新星",
+                            count: store.countForRadarTrack("all"),
+                            isSelected: store.selectedRadarTrackKey == "all" && !store.radarOnlyShortlist
+                        ) {
+                            store.selectedRadarTrackKey = "all"
+                            store.radarOnlyShortlist = false
+                        }
+
+                        ForEach(store.radarTrackPresets) { track in
+                            radarTrackChip(
+                                title: track.title,
+                                count: store.countForRadarTrack(track.key),
+                                isSelected: store.selectedRadarTrackKey == track.key && !store.radarOnlyShortlist
+                            ) {
+                                store.selectedRadarTrackKey = track.key
+                                store.radarOnlyShortlist = false
+                            }
+                            .contextMenu {
+                                if !track.isBuiltIn {
+                                    Button(role: .destructive) {
+                                        store.removeCustomRadarTrack(track)
+                                    } label: {
+                                        Label("删除自定义赛道「\(track.title)」", systemImage: "trash")
+                                    }
+                                }
+                            }
+                        }
+
+                        Button {
+                            store.showAddRadarTrackSheet = true
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text("自定义赛道")
+                                    .font(AppTheme.Typography.label)
+                            }
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                                    .fill(AppTheme.subtleSurface)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                                    .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                // 历史快照日期选择
+                if !store.availableRankingDates.isEmpty {
+                    Picker("", selection: Binding(
+                        get: { store.selectedRankingDate ?? "__latest__" },
+                        set: { store.selectedRankingDate = ($0 == "__latest__") ? nil : $0 }
+                    )) {
+                        Text("最新快照").tag("__latest__")
+                        ForEach(store.availableRankingDates, id: \.self) { dateStr in
+                            Text(dateStr).tag(dateStr)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 118)
+                    .help("切换查看历史日期的榜单快照")
+                }
+
+                // 排序方式（每日新星雷达 & 黑马榜）
+                if board == .dailyRadar || board == .breakout {
+                    Picker("", selection: $store.rankingSortOption) {
+                        ForEach(RankingSortOption.allCases) { opt in
+                            Text("排序：\(opt.rawValue)").tag(opt)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 145)
+                    .onChange(of: store.rankingSortOption) { _, _ in
+                        store.saveConfig()
+                    }
+                }
+
+                // 反刷星开关
+                let spamCount = store.suspectedSpamCountInCurrentRanking
+                Button {
+                    store.hideSuspectedSpam.toggle()
+                    store.saveConfig()
+                } label: {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(store.hideSuspectedSpam ? AppTheme.statusClean : AppTheme.statusDirty)
+                            .frame(width: 6, height: 6)
+                        Text(store.hideSuspectedSpam
+                             ? (spamCount > 0 ? "已拦截 \(spamCount) 个疑似刷星" : "反刷星已开启")
+                             : "已显示疑似刷星 (\(spamCount))")
+                            .font(AppTheme.Typography.label)
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                            .fill(AppTheme.subtleSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                            .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("自动过滤 0 Fork/0 Issue 模板库、.github.io 引流页与批量 SEO 仿冒仓库")
+
+                // 待测清单筛选开关
+                Button {
+                    store.radarOnlyShortlist.toggle()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: store.radarOnlyShortlist ? "bookmark.fill" : "bookmark")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(store.radarOnlyShortlist ? AppTheme.accent : AppTheme.textSecondary)
+                        Text("待测清单 (\(store.radarShortlistIDs.count))")
+                            .font(AppTheme.Typography.label)
+                            .foregroundStyle(store.radarOnlyShortlist ? AppTheme.accent : AppTheme.textSecondary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                            .fill(store.radarOnlyShortlist ? AppTheme.accentSubtle : AppTheme.subtleSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                            .stroke(store.radarOnlyShortlist ? AppTheme.selectedBorder : AppTheme.hairlineBorder, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+            }
+        }
+    }
+
+    private func radarTrackChip(
+        title: String,
+        count: Int,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(AppTheme.Typography.label)
+                Text("\(count)")
+                    .font(AppTheme.Typography.code)
+                    .monospacedDigit()
+                    .opacity(0.8)
+            }
+            .foregroundStyle(isSelected ? Color.white : AppTheme.textSecondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .fill(isSelected ? AppTheme.accent : AppTheme.subtleSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                    .stroke(isSelected ? Color.clear : AppTheme.hairlineBorder, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var currentFilterTitle: String {

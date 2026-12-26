@@ -529,6 +529,58 @@ struct SettingsSheetView: View {
     // MARK: - Tab 1.5: 远程 Star 账号管理与默认 Clone 目录设置
     private var githubStarsTab: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // 0. 后台定时自动拉取设置卡片
+            HStack(spacing: 10) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(store.starredAutoSyncInterval == .off ? AppTheme.textMuted : AppTheme.accent)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("全部远程 Star 后台定时拉取")
+                        .font(.system(size: 12.5, weight: .semibold))
+                    HStack(spacing: 8) {
+                        if let last = store.latestStarredSyncAt {
+                            Text("上次同步：\(StarredRepository.formatRelativeDate(last))")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                        if let next = store.formattedNextStarredAutoSync {
+                            Text("· 下次预计：\(next)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(AppTheme.accent)
+                        } else if store.starredAutoSyncInterval == .off {
+                            Text("已关闭，仅在点击「同步 Star」时拉取")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                Picker("", selection: Binding(
+                    get: { store.starredAutoSyncInterval },
+                    set: { store.setStarredAutoSyncInterval($0) }
+                )) {
+                    ForEach(StarredAutoSyncInterval.allCases) { interval in
+                        Text(interval.displayName).tag(interval)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 165)
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: AppTheme.panelRadius, style: .continuous)
+                    .fill(AppTheme.subtleSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: AppTheme.panelRadius, style: .continuous)
+                    .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+            )
+
             // 1. 默认 Clone 目录设置卡片（设置后不弹窗，未设置则每次弹窗选择目录）
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
@@ -2024,7 +2076,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.1"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.0"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息

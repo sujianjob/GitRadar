@@ -67,13 +67,45 @@ struct RankedRepoCardView: View {
                 }
             }
 
-            // MARK: 2. 语言、Release、已克隆与已收藏（去多余胶囊堆砌）
-            HStack(spacing: 12) {
+            // MARK: 2. 语言、部署门槛、评分、连榜与已克隆（克制排版）
+            HStack(spacing: 10) {
+                if let eval = repo.radarEvaluation {
+                    Text(eval.deployTier.badgeText)
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(eval.deployTier == .a ? AppTheme.statusClean : AppTheme.accent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: AppTheme.tagRadius, style: .continuous)
+                                .fill(AppTheme.subtleSurface)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.tagRadius, style: .continuous)
+                                .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                        )
+                        .lineLimit(1)
+                        .fixedSize()
+
+                    Text("\(eval.totalScore)分")
+                        .font(AppTheme.Typography.codeMedium)
+                        .monospacedDigit()
+                        .foregroundStyle(eval.totalScore >= 75 ? AppTheme.statusClean : AppTheme.textSecondary)
+                        .fixedSize()
+                }
+
                 if let lang = repo.language, !lang.isEmpty {
                     Text(lang)
                         .font(AppTheme.Typography.label)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
+                        .fixedSize()
+                }
+
+                if let streak = repo.streakDays, streak > 1 {
+                    Text("连榜\(streak)天")
+                        .font(AppTheme.Typography.code)
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.statusDirty)
                         .fixedSize()
                 }
 
@@ -89,6 +121,10 @@ struct RankedRepoCardView: View {
                     subtleBadge(text: "已克隆", dotColor: AppTheme.statusClean)
                 }
 
+                if store.radarShortlistIDs.contains(repo.id) {
+                    subtleBadge(text: "待测", dotColor: AppTheme.accent)
+                }
+
                 if !starredAccounts.isEmpty {
                     HStack(spacing: 4) {
                         Image(systemName: "star.fill")
@@ -100,6 +136,11 @@ struct RankedRepoCardView: View {
                     }
                     .fixedSize()
                     .help("已由账号 \(starredAccounts.map { "@\($0)" }.joined(separator: ", ")) 收藏")
+                } else if let trackTitle = repo.radarTrackTitle, !trackTitle.isEmpty {
+                    Text(trackTitle)
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textMuted)
+                        .lineLimit(1)
                 } else if let firstTopic = repo.topics.first {
                     Text("#\(firstTopic)")
                         .font(AppTheme.Typography.code)
@@ -120,6 +161,24 @@ struct RankedRepoCardView: View {
                     .foregroundStyle(AppTheme.textMuted)
                     .fixedSize()
                 }
+            }
+
+            if repo.isSuspectedSpam == true, let reason = repo.spamReason {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(AppTheme.statusDanger)
+                    Text("疑似刷星：\(reason)")
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.statusDanger)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
+                        .fill(AppTheme.statusDanger.opacity(0.08))
+                )
             }
 
             // MARK: 3. 项目简介单行预览
@@ -368,6 +427,23 @@ struct RankedRepoCardView: View {
             store.showBanner("已复制 HTTPS 地址：\(repo.cloneURL)")
         } label: {
             Label("复制 HTTPS 仓库地址", systemImage: "doc.on.doc")
+        }
+
+        Divider()
+
+        Button {
+            store.toggleRadarShortlist(repo)
+        } label: {
+            Label(
+                store.radarShortlistIDs.contains(repo.id) ? "移出待测清单" : "加入待测清单",
+                systemImage: store.radarShortlistIDs.contains(repo.id) ? "bookmark.slash" : "bookmark"
+            )
+        }
+
+        Button(role: .destructive) {
+            store.ignoreRankedRepository(repo)
+        } label: {
+            Label("忽略此项目（不再显示）", systemImage: "eye.slash")
         }
 
         Divider()

@@ -25,12 +25,19 @@ struct PersistedRadarConfig: Codable {
     var githubStarAccounts: [GitHubStarAccount]?
     var defaultCloneDirectory: String?
     var starredSortOption: StarredRepoSortOption?
+    var starredAutoSyncInterval: StarredAutoSyncInterval?
     var aiConfig: AIConfig?
     var skillSources: [RemoteSkillSource]?
     var customSkillDirectories: [String]?
     var disabledDefaultSkillDirectories: [String]?
     var appearanceMode: AppAppearanceMode?
     var accentTheme: AppAccentTheme?
+    var radarTrackPresets: [RadarTrackPreset]?
+    var radarShortlistIDs: [String]?
+    var radarIgnoredIDs: [String]?
+    var hideSuspectedSpam: Bool?
+    var radarMinStars: Int?
+    var rankingSortOption: RankingSortOption?
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
@@ -78,6 +85,9 @@ final class RadarStore: ObservableObject {
     @Published var starredRepositories: [StarredRepository] = []
     @Published var defaultCloneDirectory: String? = nil
     @Published var starredSortOption: StarredRepoSortOption = .starredDateDesc
+    @Published var starredAutoSyncInterval: StarredAutoSyncInterval = .every6Hours
+    @Published var nextStarredAutoSyncAt: Date? = nil
+    private var starredAutoSyncTask: Task<Void, Never>? = nil
     @Published var selectedStarredRepoID: String? = nil
     @Published var isSyncingStars: Bool = false
     @Published var syncingAccountIDs: Set<String> = []
@@ -89,11 +99,22 @@ final class RadarStore: ObservableObject {
     // GitHub 仓库排行榜数据与筛选状态
     @Published var rankingPeriod: GitHubRankingPeriod = .daily
     @Published var rankingLanguage: GitHubRankingLanguage = .all
+    @Published var rankingSortOption: RankingSortOption = .decayVelocity
+    @Published var hideSuspectedSpam: Bool = true
+    @Published var radarOnlyShortlist: Bool = false
+    @Published var selectedRadarTrackKey: String = "all"
+    @Published var radarTrackPresets: [RadarTrackPreset] = RadarTrackPreset.defaults
+    @Published var radarMinStars: Int = 90
+    @Published var radarShortlistIDs: Set<String> = []
+    @Published var radarIgnoredIDs: Set<String> = []
     @Published var rankingCacheMap: [String: RankingCacheEntry] = [:]
+    @Published var rankingSnapshots: [String: RankingDailySnapshot] = [:]
+    @Published var selectedRankingDate: String? = nil
     @Published var selectedRankedRepoID: String? = nil
     @Published var isFetchingRanking: Bool = false
     @Published var rankingErrorMessage: String? = nil
     @Published var hydratingRankedIDs: Set<String> = []
+    @Published var showAddRadarTrackSheet: Bool = false
 
     // 本地与远程 Skill 管理状态
     @Published var localSkills: [LocalSkill] = []
@@ -110,12 +131,18 @@ final class RadarStore: ObservableObject {
     @Published var showImportCreateSkillSheet: Bool = false
 
     // 外观与主题样式配置
-    @Published var appearanceMode: AppAppearanceMode = .system
+    @Published var appearanceMode: AppAppearanceMode = .system {
+        didSet {
+            updateApplicationIcon()
+        }
+    }
     @Published var accentTheme: AppAccentTheme = .slateBlue {
         didSet {
             AppTheme.currentAccentTheme = accentTheme
+            updateApplicationIcon()
         }
     }
+    private var systemAppearanceObserver: NSObjectProtocol? = nil
 
     // 导航与筛选状态
     @Published var selectedFilter: SidebarFilter = .all {
@@ -169,6 +196,7 @@ final class RadarStore: ObservableObject {
     let configFileURL: URL
     let starredCacheFileURL: URL
     let rankingCacheFileURL: URL
+    let rankingSnapshotsFileURL: URL
     let aiCacheFileURL: URL
 
     init() {
@@ -178,6 +206,7 @@ final class RadarStore: ObservableObject {
         self.configFileURL = dir.appendingPathComponent("config.json")
         self.starredCacheFileURL = dir.appendingPathComponent("starred_cache.json")
         self.rankingCacheFileURL = dir.appendingPathComponent("ranking_cache.json")
+        self.rankingSnapshotsFileURL = dir.appendingPathComponent("ranking_snapshots.json")
         self.aiCacheFileURL = dir.appendingPathComponent("ai_cache.json")
 
         self.installedEditors = ExternalLauncher.installedEditors()
@@ -186,7 +215,10 @@ final class RadarStore: ObservableObject {
         loadConfig()
         loadStarredCache()
         loadRankingCache()
+        loadRankingSnapshots()
         loadAICache()
+        observeSystemAppearanceChanges()
+        updateApplicationIcon()
 
         if preferredEditorPath == nil {
             preferredEditorPath = installedEditors.first?.bundlePath
@@ -200,8 +232,30 @@ final class RadarStore: ObservableObject {
             await scanLocalSkills()
             if !githubStarAccounts.isEmpty && starredRepositories.isEmpty {
                 await syncAllGitHubStars()
+            } else if shouldAutoSyncStarsNow() {
+                await syncAllGitHubStars(isAutoScheduled: true)
             } else {
                 await hydrateStarredAvatarsIfNeeded()
+            }
+            rescheduleStarredAutoSync()
+        }
+    }
+
+    // MARK: - 外观联动动态应用图标
+    func updateApplicationIcon() {
+        AppIconRenderer.applyAppIcon(appearanceMode: appearanceMode, accentTheme: accentTheme)
+    }
+
+    private func observeSystemAppearanceChanges() {
+        systemAppearanceObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                // 延迟极短时间确保 NSApp.effectiveAppearance 已更新
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                self?.updateApplicationIcon()
             }
         }
     }
@@ -226,6 +280,7 @@ final class RadarStore: ObservableObject {
             self.githubStarAccounts = decoded.githubStarAccounts ?? []
             self.defaultCloneDirectory = decoded.defaultCloneDirectory
             self.starredSortOption = decoded.starredSortOption ?? .starredDateDesc
+            self.starredAutoSyncInterval = decoded.starredAutoSyncInterval ?? .every6Hours
             if let savedAI = decoded.aiConfig {
                 self.aiConfig = savedAI
             }
@@ -237,6 +292,14 @@ final class RadarStore: ObservableObject {
             self.appearanceMode = decoded.appearanceMode ?? .system
             self.accentTheme = decoded.accentTheme ?? .slateBlue
             AppTheme.currentAccentTheme = self.accentTheme
+            if let savedTracks = decoded.radarTrackPresets, !savedTracks.isEmpty {
+                self.radarTrackPresets = savedTracks
+            }
+            self.radarShortlistIDs = Set(decoded.radarShortlistIDs ?? [])
+            self.radarIgnoredIDs = Set(decoded.radarIgnoredIDs ?? [])
+            self.hideSuspectedSpam = decoded.hideSuspectedSpam ?? true
+            self.radarMinStars = max(10, decoded.radarMinStars ?? 90)
+            self.rankingSortOption = decoded.rankingSortOption ?? .decayVelocity
             return
         }
 
@@ -274,12 +337,19 @@ final class RadarStore: ObservableObject {
             githubStarAccounts: githubStarAccounts,
             defaultCloneDirectory: defaultCloneDirectory,
             starredSortOption: starredSortOption,
+            starredAutoSyncInterval: starredAutoSyncInterval,
             aiConfig: aiConfig,
             skillSources: skillSources,
             customSkillDirectories: customSkillDirectories,
             disabledDefaultSkillDirectories: Array(disabledDefaultSkillDirectories),
             appearanceMode: appearanceMode,
-            accentTheme: accentTheme
+            accentTheme: accentTheme,
+            radarTrackPresets: radarTrackPresets,
+            radarShortlistIDs: Array(radarShortlistIDs),
+            radarIgnoredIDs: Array(radarIgnoredIDs),
+            hideSuspectedSpam: hideSuspectedSpam,
+            radarMinStars: radarMinStars,
+            rankingSortOption: rankingSortOption
         )
         if let data = try? JSONEncoder().encode(cfg) {
             try? data.write(to: configFileURL, options: .atomic)
@@ -313,6 +383,34 @@ final class RadarStore: ObservableObject {
         if let data = try? JSONEncoder().encode(rankingCacheMap) {
             try? data.write(to: rankingCacheFileURL, options: .atomic)
         }
+    }
+
+    private func loadRankingSnapshots() {
+        if let data = try? Data(contentsOf: rankingSnapshotsFileURL),
+           let decoded = try? JSONDecoder().decode([String: RankingDailySnapshot].self, from: data) {
+            self.rankingSnapshots = decoded
+        }
+    }
+
+    func saveRankingSnapshots() {
+        // 仅保留最近 30 天快照，防止文件无限膨胀
+        let sortedKeys = rankingSnapshots.keys.sorted(by: >)
+        if sortedKeys.count > 30 {
+            for oldKey in sortedKeys.dropFirst(30) {
+                rankingSnapshots.removeValue(forKey: oldKey)
+            }
+        }
+        if let data = try? JSONEncoder().encode(rankingSnapshots) {
+            try? data.write(to: rankingSnapshotsFileURL, options: .atomic)
+        }
+    }
+
+    static func todayDateString() -> String {
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd"
+        return fmt.string(from: Date())
     }
 
     private func loadAICache() {
@@ -727,19 +825,68 @@ final class RadarStore: ObservableObject {
         return GitHubRankingService.cacheKey(board: board, period: rankingPeriod, language: rankingLanguage)
     }
 
+    var availableRankingDates: [String] {
+        guard let key = currentRankingCacheKey else { return [] }
+        return rankingSnapshots.values
+            .filter { $0.itemsByBoardKey[key] != nil }
+            .map(\.dateString)
+            .sorted(by: >)
+    }
+
     var currentRankingEntry: RankingCacheEntry? {
         guard let key = currentRankingCacheKey else { return nil }
+        if let chosenDate = selectedRankingDate,
+           let snap = rankingSnapshots[chosenDate],
+           let items = snap.itemsByBoardKey[key] {
+            return RankingCacheEntry(
+                key: key,
+                fetchedAt: snap.capturedAt,
+                sourceLabel: "历史快照 · \(chosenDate)",
+                items: items
+            )
+        }
         return rankingCacheMap[key]
+    }
+
+    var suspectedSpamCountInCurrentRanking: Int {
+        guard let entry = currentRankingEntry else { return 0 }
+        return entry.items.filter { $0.isSuspectedSpam == true }.count
     }
 
     func countForRankingBoard(_ board: GitHubRankingBoard) -> Int {
         let key = GitHubRankingService.cacheKey(board: board, period: rankingPeriod, language: rankingLanguage)
-        return rankingCacheMap[key]?.items.count ?? 0
+        guard let items = rankingCacheMap[key]?.items else { return 0 }
+        return items.filter { repo in
+            if hideSuspectedSpam && repo.isSuspectedSpam == true { return false }
+            if radarIgnoredIDs.contains(repo.id) { return false }
+            return true
+        }.count
+    }
+
+    func countForRadarTrack(_ trackKey: String) -> Int {
+        guard let entry = currentRankingEntry else { return 0 }
+        return entry.items.filter { repo in
+            if hideSuspectedSpam && repo.isSuspectedSpam == true { return false }
+            if radarIgnoredIDs.contains(repo.id) { return false }
+            if trackKey == "all" { return true }
+            return repo.radarTrackKey == trackKey
+        }.count
     }
 
     var filteredRankedRepositories: [RankedRepository] {
         guard let entry = currentRankingEntry else { return [] }
-        var list = entry.items
+        var list = entry.items.filter { repo in
+            if hideSuspectedSpam && repo.isSuspectedSpam == true { return false }
+            if radarIgnoredIDs.contains(repo.id) { return false }
+            if radarOnlyShortlist && !radarShortlistIDs.contains(repo.id) { return false }
+            if selectedFilter.rankingBoard == .dailyRadar,
+               selectedRadarTrackKey != "all",
+               repo.radarTrackKey != selectedRadarTrackKey {
+                return false
+            }
+            return true
+        }
+
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !query.isEmpty {
             list = list.filter { repo in
@@ -748,16 +895,53 @@ final class RadarStore: ObservableObject {
                 repo.owner.lowercased().contains(query) ||
                 (repo.description?.lowercased().contains(query) ?? false) ||
                 (repo.language?.lowercased().contains(query) ?? false) ||
+                (repo.radarTrackTitle?.lowercased().contains(query) ?? false) ||
+                (repo.radarEvaluation?.deployTier.badgeText.lowercased().contains(query) ?? false) ||
                 repo.topics.contains(where: { $0.lowercased().contains(query) }) ||
                 repo.deltaBadgeText.lowercased().contains(query)
             }
         }
+
+        // 在每日新星雷达及黑马榜上应用排序策略
+        if selectedFilter.rankingBoard == .dailyRadar || selectedFilter.rankingBoard == .breakout {
+            list.sort { a, b in
+                switch rankingSortOption {
+                case .decayVelocity:
+                    let va = RepoScoringService.decayedVelocity(for: a)
+                    let vb = RepoScoringService.decayedVelocity(for: b)
+                    if va != vb { return va > vb }
+                    return a.stargazersCount > b.stargazersCount
+                case .dailyGain:
+                    let ga = RepoScoringService.effectiveDailyVelocity(for: a)
+                    let gb = RepoScoringService.effectiveDailyVelocity(for: b)
+                    if ga != gb { return ga > gb }
+                    return a.stargazersCount > b.stargazersCount
+                case .radarScore:
+                    let sa = a.radarEvaluation?.totalScore ?? 0
+                    let sb = b.radarEvaluation?.totalScore ?? 0
+                    if sa != sb { return sa > sb }
+                    return a.stargazersCount > b.stargazersCount
+                case .newestCreated:
+                    let da = a.createdAt ?? .distantPast
+                    let db = b.createdAt ?? .distantPast
+                    if da != db { return da > db }
+                    return a.stargazersCount > b.stargazersCount
+                case .starsTotal:
+                    return a.stargazersCount > b.stargazersCount
+                }
+            }
+            for i in list.indices {
+                list[i].rank = i + 1
+            }
+        }
+
         return list
     }
 
     var selectedRankedRepository: RankedRepository? {
         guard let id = selectedRankedRepoID else { return nil }
-        return currentRankingEntry?.items.first(where: { $0.id == id })
+        return filteredRankedRepositories.first(where: { $0.id == id })
+            ?? currentRankingEntry?.items.first(where: { $0.id == id })
     }
 
     var starredAllCount: Int { starredRepositories.count }
@@ -1558,9 +1742,83 @@ final class RadarStore: ObservableObject {
         showBanner("已移除 GitHub 账号 @\(account.username)")
     }
 
-    func syncAllGitHubStars() async {
+    var latestStarredSyncAt: Date? {
+        githubStarAccounts.compactMap(\.lastSyncedAt).max()
+    }
+
+    var formattedNextStarredAutoSync: String? {
+        guard starredAutoSyncInterval != .off, let next = nextStarredAutoSyncAt else { return nil }
+        let fmt = DateFormatter()
+        fmt.dateFormat = "HH:mm"
+        return fmt.string(from: next)
+    }
+
+    func setStarredAutoSyncInterval(_ interval: StarredAutoSyncInterval) {
+        starredAutoSyncInterval = interval
+        saveConfig()
+        rescheduleStarredAutoSync()
+        if interval == .off {
+            showBanner("已关闭远程 Star 定时拉取")
+        } else {
+            showBanner("远程 Star 定时拉取已设为：\(interval.displayName)")
+        }
+    }
+
+    private func shouldAutoSyncStarsNow() -> Bool {
+        guard let seconds = starredAutoSyncInterval.timeInterval,
+              !githubStarAccounts.isEmpty else {
+            return false
+        }
+        guard let last = latestStarredSyncAt else { return true }
+        return Date().timeIntervalSince(last) >= seconds
+    }
+
+    func rescheduleStarredAutoSync() {
+        starredAutoSyncTask?.cancel()
+        starredAutoSyncTask = nil
+
+        guard let intervalSeconds = starredAutoSyncInterval.timeInterval,
+              !githubStarAccounts.isEmpty else {
+            nextStarredAutoSyncAt = nil
+            return
+        }
+
+        let initialDelay: TimeInterval = {
+            if let last = latestStarredSyncAt {
+                let remaining = intervalSeconds - Date().timeIntervalSince(last)
+                return max(60, remaining)
+            }
+            return intervalSeconds
+        }()
+        nextStarredAutoSyncAt = Date().addingTimeInterval(initialDelay)
+
+        starredAutoSyncTask = Task { [weak self] in
+            var waitSeconds = initialDelay
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(waitSeconds * 1_000_000_000))
+                } catch {
+                    break
+                }
+                guard !Task.isCancelled, let self else { break }
+                if !self.githubStarAccounts.isEmpty, self.starredAutoSyncInterval != .off {
+                    await self.syncAllGitHubStars(isAutoScheduled: true)
+                }
+                guard let nextInterval = self.starredAutoSyncInterval.timeInterval else {
+                    self.nextStarredAutoSyncAt = nil
+                    break
+                }
+                waitSeconds = nextInterval
+                self.nextStarredAutoSyncAt = Date().addingTimeInterval(waitSeconds)
+            }
+        }
+    }
+
+    func syncAllGitHubStars(isAutoScheduled: Bool = false) async {
         guard !githubStarAccounts.isEmpty else {
-            showAddGitHubAccountSheet = true
+            if !isAutoScheduled {
+                showAddGitHubAccountSheet = true
+            }
             return
         }
         guard !isSyncingStars else { return }
@@ -1568,13 +1826,23 @@ final class RadarStore: ObservableObject {
         defer { isSyncingStars = false }
 
         let accountsSnapshot = githubStarAccounts
-        showBanner("正在同步 \(accountsSnapshot.count) 个 GitHub 账号的 Star 列表...")
-
-        for acc in accountsSnapshot {
-            await syncGitHubStars(for: acc, silentBanner: accountsSnapshot.count > 1)
+        if !isAutoScheduled {
+            showBanner("正在同步 \(accountsSnapshot.count) 个 GitHub 账号的 Star 列表...")
         }
 
-        showBanner("远程 Star 同步完成，共 \(starredRepositories.count) 个项目")
+        for acc in accountsSnapshot {
+            await syncGitHubStars(for: acc, silentBanner: isAutoScheduled || accountsSnapshot.count > 1)
+        }
+
+        if isAutoScheduled {
+            if let interval = starredAutoSyncInterval.timeInterval {
+                nextStarredAutoSyncAt = Date().addingTimeInterval(interval)
+            }
+            showBanner("定时同步完成：远程 Star 共 \(starredRepositories.count) 个项目")
+        } else {
+            rescheduleStarredAutoSync()
+            showBanner("远程 Star 同步完成，共 \(starredRepositories.count) 个项目")
+        }
     }
 
     func syncGitHubStars(for account: GitHubStarAccount, silentBanner: Bool = false) async {
@@ -1905,26 +2173,56 @@ final class RadarStore: ObservableObject {
                 board: board,
                 period: period,
                 language: language,
-                token: token
+                token: token,
+                tracks: radarTrackPresets,
+                minStars: radarMinStars
             )
 
-            // 保留已缓存过的 Release / README 详情
+            // 保留已缓存过的 Release / README 详情，并结合历史快照计算真实日增与连续上榜天数
             let oldItemsMap = Dictionary(
                 uniqueKeysWithValues: (rankingCacheMap[key]?.items ?? []).map { ($0.id, $0) }
             )
+            let todayStr = Self.todayDateString()
+            let pastDates = rankingSnapshots.keys.filter { $0 < todayStr }.sorted(by: >)
+            let prevSnapshot = pastDates.first.flatMap { rankingSnapshots[$0] }
+
             let mergedItems: [RankedRepository] = result.items.map { item in
-                guard let old = oldItemsMap[item.id] else { return item }
                 var updated = item
-                updated.cachedAvatarPath = item.cachedAvatarPath ?? old.cachedAvatarPath
-                updated.latestReleaseTag = old.latestReleaseTag
-                updated.latestReleaseName = old.latestReleaseName
-                updated.latestReleasePublishedAt = old.latestReleasePublishedAt
-                updated.latestReleaseBody = old.latestReleaseBody
-                updated.latestReleaseHTMLURL = old.latestReleaseHTMLURL
-                updated.readmeFileName = old.readmeFileName
-                updated.readmeExcerpt = old.readmeExcerpt
-                updated.readmeFullText = old.readmeFullText
-                updated.readmeIsChinese = old.readmeIsChinese
+                if let old = oldItemsMap[item.id] {
+                    updated.cachedAvatarPath = item.cachedAvatarPath ?? old.cachedAvatarPath
+                    updated.latestReleaseTag = old.latestReleaseTag
+                    updated.latestReleaseName = old.latestReleaseName
+                    updated.latestReleasePublishedAt = old.latestReleasePublishedAt
+                    updated.latestReleaseBody = old.latestReleaseBody
+                    updated.latestReleaseHTMLURL = old.latestReleaseHTMLURL
+                    updated.readmeFileName = old.readmeFileName
+                    updated.readmeExcerpt = old.readmeExcerpt
+                    updated.readmeFullText = old.readmeFullText
+                    updated.readmeIsChinese = old.readmeIsChinese
+                }
+
+                // 真实日增 Star（对比最近一次历史快照）
+                if let prevStars = prevSnapshot?.starsByRepo[item.id] {
+                    let delta = max(0, item.stargazersCount - prevStars)
+                    updated.realDailyStarsGain = delta
+                    if delta > 0 {
+                        updated.deltaBadgeText = "今日 +\(delta) ★"
+                    }
+                }
+
+                // 计算连续上榜天数（streakDays）
+                var streak = 1
+                for d in pastDates.prefix(14) {
+                    if let snap = rankingSnapshots[d],
+                       let list = snap.itemsByBoardKey[key],
+                       list.contains(where: { $0.id == item.id }) {
+                        streak += 1
+                    } else {
+                        break
+                    }
+                }
+                updated.streakDays = streak
+                updated.radarEvaluation = RepoScoringService.evaluate(repo: updated, tracks: radarTrackPresets)
                 return updated
             }
 
@@ -1935,7 +2233,23 @@ final class RadarStore: ObservableObject {
                 items: mergedItems
             )
             rankingCacheMap[key] = entry
+            selectedRankingDate = nil
             saveRankingCache()
+
+            // 写入当日快照用于历史日期回看与后续真实日增计算
+            var todaySnap = rankingSnapshots[todayStr] ?? RankingDailySnapshot(
+                dateString: todayStr,
+                capturedAt: Date(),
+                starsByRepo: [:],
+                itemsByBoardKey: [:]
+            )
+            todaySnap.capturedAt = Date()
+            for r in mergedItems {
+                todaySnap.starsByRepo[r.id] = r.stargazersCount
+            }
+            todaySnap.itemsByBoardKey[key] = mergedItems
+            rankingSnapshots[todayStr] = todaySnap
+            saveRankingSnapshots()
 
             if selectedRankedRepoID == nil || !mergedItems.contains(where: { $0.id == selectedRankedRepoID }) {
                 selectedRankedRepoID = mergedItems.first?.id
@@ -2018,12 +2332,138 @@ final class RadarStore: ObservableObject {
                 entry.items[idx].readmeFullText = full
                 entry.items[idx].readmeIsChinese = result.readmeIsChinese
             }
+            // 拉到 README / Release 后重新运行零 Token 9 维本地评估，让部署门槛与风险边界更准确
+            entry.items[idx].radarEvaluation = RepoScoringService.evaluate(
+                repo: entry.items[idx],
+                tracks: radarTrackPresets
+            )
             rankingCacheMap[key] = entry
             updatedAny = true
         }
 
         if updatedAny {
             saveRankingCache()
+        }
+    }
+
+    // MARK: - 每日新星雷达：分拣、自定义赛道与日报导出
+    func toggleRadarShortlist(_ repo: RankedRepository) {
+        if radarShortlistIDs.contains(repo.id) {
+            radarShortlistIDs.remove(repo.id)
+            showBanner("已移出待测清单：\(repo.fullName)")
+        } else {
+            radarShortlistIDs.insert(repo.id)
+            radarIgnoredIDs.remove(repo.id)
+            showBanner("已加入待测清单：\(repo.fullName)")
+        }
+        saveConfig()
+    }
+
+    func ignoreRankedRepository(_ repo: RankedRepository) {
+        radarIgnoredIDs.insert(repo.id)
+        radarShortlistIDs.remove(repo.id)
+        if selectedRankedRepoID == repo.id {
+            selectedRankedRepoID = filteredRankedRepositories.first?.id
+        }
+        saveConfig()
+        showBanner("已忽略排行榜项目：\(repo.fullName)")
+    }
+
+    func restoreAllIgnoredRankedRepositories() {
+        let count = radarIgnoredIDs.count
+        radarIgnoredIDs.removeAll()
+        saveConfig()
+        showBanner("已恢复 \(count) 个已忽略的排行榜项目")
+    }
+
+    func addCustomRadarTrack(title: String, subtitle: String, keywordsText: String) {
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keywords = keywordsText
+            .components(separatedBy: CharacterSet(charactersIn: "|,，\n"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !cleanTitle.isEmpty, !keywords.isEmpty else {
+            showBanner("请填写赛道名称和至少一个关键词", isError: true)
+            return
+        }
+        let preset = RadarTrackPreset(
+            key: "custom_\(UUID().uuidString.prefix(8).lowercased())",
+            title: cleanTitle,
+            subtitle: subtitle.trimmingCharacters(in: .whitespacesAndNewlines),
+            keywords: Array(NSOrderedSet(array: keywords)) as? [String] ?? keywords,
+            isBuiltIn: false
+        )
+        radarTrackPresets.append(preset)
+        selectedRadarTrackKey = preset.key
+        saveConfig()
+        showBanner("已添加自定义赛道「\(cleanTitle)」，正在重新匹配新星...")
+        if selectedFilter.rankingBoard == .dailyRadar {
+            Task { await refreshCurrentRanking() }
+        }
+    }
+
+    func removeCustomRadarTrack(_ track: RadarTrackPreset) {
+        guard !track.isBuiltIn else { return }
+        radarTrackPresets.removeAll { $0.key == track.key }
+        if selectedRadarTrackKey == track.key {
+            selectedRadarTrackKey = "all"
+        }
+        saveConfig()
+    }
+
+    enum RadarExportFormat {
+        case markdown
+        case offlineHTML
+    }
+
+    func exportCurrentRankingReport(format: RadarExportFormat) {
+        guard let board = selectedFilter.rankingBoard else { return }
+        let items = filteredRankedRepositories
+        guard !items.isEmpty else {
+            showBanner("当前榜单为空，无法导出", isError: true)
+            return
+        }
+
+        let dateStr = selectedRankingDate ?? Self.todayDateString()
+        let content: String
+        let ext: String
+        switch format {
+        case .markdown:
+            ext = "md"
+            content = RadarReportExporter.exportMarkdown(
+                dateString: dateStr,
+                boardTitle: board.title,
+                items: items,
+                summaryLookup: { [weak self] repo in
+                    self?.cachedSummary(for: "remote:\(repo.fullName.lowercased())")
+                }
+            )
+        case .offlineHTML:
+            ext = "html"
+            content = RadarReportExporter.exportOfflineHTML(
+                dateString: dateStr,
+                boardTitle: board.title,
+                items: items,
+                summaryLookup: { [weak self] repo in
+                    self?.cachedSummary(for: "remote:\(repo.fullName.lowercased())")
+                }
+            )
+        }
+
+        let panel = NSSavePanel()
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = "GitRadar_\(board.rawValue)_\(dateStr).\(ext)"
+        panel.title = format == .markdown ? "导出 Markdown 日报" : "导出单文件离线 HTML 站点"
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try content.write(to: url, atomically: true, encoding: .utf8)
+                showBanner("已导出至：\(url.lastPathComponent)")
+                if format == .offlineHTML {
+                    NSWorkspace.shared.open(url)
+                }
+            } catch {
+                showBanner("导出失败：\(error.localizedDescription)", isError: true)
+            }
         }
     }
 
