@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.6.2] - 2026-12-28
+
+### Fixed
+- **更新弹窗布局修复**：调整 `UpdateSheetView` 窗口高度与顶部/底部操作栏 `fixedSize` 保护，彻底修复简洁状态下标题与按钮栏上下裁切问题。
+- **「关于我们」页面排版优化**：为 `aboutUsTab` 增加 `ScrollView` 防止小窗口溢出裁切，并将在线更新开关重构为标准 macOS 左右对齐布局、优化弹窗切换过渡体验。
+
+---
+
 ## [0.6.1] - 2026-12-28
 
 ### Added
