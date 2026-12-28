@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.6.3] - 2026-12-28
+
+### Added
+- **GitHub Token 支持明文切换查看**：在侧边栏添加/编辑账号弹窗及「偏好设置 → 远程 Star」的 Token 输入框右侧新增小眼睛切换按钮，支持在密文与明文之间随时切换。
+
+### Changed
+- **开源通用化清理**：清理源码中的个人示例用户名与默认目录路径，统一替换为通用开源占位符（`octocat`）与标准开发目录候选（`~/Projects`、`~/Developer`、`~/Code`、`~/Desktop`）。
+
+---
+
 ## [0.6.2] - 2026-12-28
 
 ### Fixed

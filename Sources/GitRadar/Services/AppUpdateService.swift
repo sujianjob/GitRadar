@@ -220,7 +220,7 @@ final class AppUpdateService: @unchecked Sendable {
            !short.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return normalizeVersion(short)
         }
-        return "0.6.2"
+        return "0.6.3"
     }
 
     static var isRunningFromAppBundle: Bool {

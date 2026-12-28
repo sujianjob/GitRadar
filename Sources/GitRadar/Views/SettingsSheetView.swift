@@ -2099,7 +2099,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.3"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息

@@ -1,6 +1,6 @@
 # GitRadar
 
-![Version](https://img.shields.io/badge/version-v0.6.2-blue)
+![Version](https://img.shields.io/badge/version-v0.6.3-blue)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014.0%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -33,7 +33,7 @@
 
 ### 1. DMG 安装（推荐）
 
-1. 从 Releases 下载 `GitRadar-v0.6.2.dmg`，将 `GitRadar.app` 拖入 `/Applications`（应用程序）。
+1. 从 Releases 下载 `GitRadar-v0.6.3.dmg`，将 `GitRadar.app` 拖入 `/Applications`（应用程序）。
 2. 由于项目未购买 Apple 开发者证书公证，首次打开若提示 **「已损坏，无法打开」** 或 **「无法验证开发者」**，请在终端执行以下命令解除隔离限制：
 
 ```bash
