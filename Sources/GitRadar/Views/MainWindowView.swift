@@ -73,6 +73,9 @@ struct MainWindowView: View {
         .sheet(isPresented: $store.showSettingsSheet) {
             SettingsSheetView(store: store)
         }
+        .sheet(isPresented: $store.showUpdateSheet) {
+            UpdateSheetView(store: store)
+        }
         .sheet(isPresented: $store.showFilterRulesSheet) {
             FilterRulesSheetView(store: store)
         }

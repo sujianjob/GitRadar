@@ -2076,7 +2076,7 @@ struct SettingsSheetView: View {
     }
 
     private var appVersionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.1"
     }
 
     // MARK: - Tab 6: 关于我们与版本信息
@@ -2113,6 +2113,25 @@ struct SettingsSheetView: View {
                 }
 
                 Spacer()
+
+                Button {
+                    dismiss()
+                    Task { await store.checkForUpdates(userInitiated: true) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if case .checking = store.updateState {
+                            ProgressView()
+                                .controlSize(.mini)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        Text(store.availableUpdateRelease != nil ? "查看新版本" : "检查更新")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.accent)
+                .controlSize(.small)
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
@@ -2167,9 +2186,100 @@ struct SettingsSheetView: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
+            // 应用在线更新偏好卡片
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("应用在线更新", systemImage: "arrow.down.circle")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Spacer()
+                    if let release = store.availableUpdateRelease {
+                        Button("发现 v\(release.version) · 立即升级") {
+                            dismiss()
+                            store.showUpdateSheet = true
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(AppTheme.accent)
+                    } else if let checkedAt = store.lastUpdateCheckAt {
+                        Text("上次检查：\(formatUpdateCheckTime(checkedAt))")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Toggle(isOn: Binding(
+                    get: { store.autoCheckUpdates },
+                    set: { newValue in
+                        store.autoCheckUpdates = newValue
+                        store.saveConfig()
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("启动时自动检查更新")
+                            .font(.system(size: 12.5, weight: .medium))
+                        Text("每 24 小时静默查询 GitHub Releases，发现新版本时在左下角提示，不打断工作流")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+
+                Divider().opacity(0.5)
+
+                Toggle(isOn: Binding(
+                    get: { store.includePrereleaseUpdates },
+                    set: { newValue in
+                        store.includePrereleaseUpdates = newValue
+                        store.saveConfig()
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("接收预发布版本 (Pre-release)")
+                            .font(.system(size: 12.5, weight: .medium))
+                        Text("提前体验 Beta / RC 测试版功能，默认仅接收稳定正式版")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+
+                if let skipped = store.skippedUpdateVersion, !skipped.isEmpty {
+                    Divider().opacity(0.5)
+                    HStack {
+                        Text("已忽略版本提示：v\(skipped)")
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("恢复提醒") {
+                            store.skippedUpdateVersion = nil
+                            store.saveConfig()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(AppTheme.accent)
+                    }
+                }
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(AppTheme.cardBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+            )
+
             Spacer(minLength: 0)
         }
         .padding(18)
+    }
+
+    private func formatUpdateCheckTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter.string(from: date)
     }
 
     private func aboutTableRow(label: String, value: String) -> some View {

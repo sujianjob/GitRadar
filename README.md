@@ -1,6 +1,6 @@
 # GitRadar
 
-![Version](https://img.shields.io/badge/version-v0.6.0-blue)
+![Version](https://img.shields.io/badge/version-v0.6.1-blue)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014.0%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -25,6 +25,7 @@
 | **状态与详情** | 实时展示未提交改动、领先/落后提交数、分支状态、最新 Release 动态与项目 `README` 简介预览。 |
 | **快捷打开** | 支持一键打开 `Finder`、远程主页，右键菜单支持在 **VS Code** 与 **Antigravity IDE** 中打开项目。 |
 | **分级安全确认** | 单项目 `Fetch / Pull / Push` 一键确认；批量 `Fetch / Pull` 采用三步递进确认，防止误操作。 |
+| **应用内在线自更新** | 基于 GitHub Releases 原生检测新版本、后台下载与 SHA-256 校验，一键原子替换并自动重启完成升级（支持自动静默检查、跳过版本与 Pre-release 通道）。 |
 
 ---
 
@@ -32,7 +33,7 @@
 
 ### 1. DMG 安装（推荐）
 
-1. 从 Releases 下载 `GitRadar-v0.6.0.dmg`，将 `GitRadar.app` 拖入 `/Applications`（应用程序）。
+1. 从 Releases 下载 `GitRadar-v0.6.1.dmg`，将 `GitRadar.app` 拖入 `/Applications`（应用程序）。
 2. 由于项目未购买 Apple 开发者证书公证，首次打开若提示 **「已损坏，无法打开」** 或 **「无法验证开发者」**，请在终端执行以下命令解除隔离限制：
 
 ```bash

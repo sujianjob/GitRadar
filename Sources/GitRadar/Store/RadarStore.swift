@@ -38,6 +38,10 @@ struct PersistedRadarConfig: Codable {
     var hideSuspectedSpam: Bool?
     var radarMinStars: Int?
     var rankingSortOption: RankingSortOption?
+    var autoCheckUpdates: Bool?
+    var includePrereleaseUpdates: Bool?
+    var skippedUpdateVersion: String?
+    var lastUpdateCheckAt: Date?
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
@@ -193,6 +197,16 @@ final class RadarStore: ObservableObject {
     @Published var showFilterRulesSheet: Bool = false
     @Published var pendingConfirmation: PendingGitConfirmation? = nil
 
+    // 应用在线自更新状态与偏好
+    @Published var updateState: AppUpdateState = .idle
+    @Published var showUpdateSheet: Bool = false
+    @Published var autoCheckUpdates: Bool = true
+    @Published var includePrereleaseUpdates: Bool = false
+    @Published var skippedUpdateVersion: String? = nil
+    @Published var lastUpdateCheckAt: Date? = nil
+    private let updateService = AppUpdateService()
+    private var updateInstallTask: Task<Void, Never>? = nil
+
     let configFileURL: URL
     let starredCacheFileURL: URL
     let rankingCacheFileURL: URL
@@ -238,6 +252,7 @@ final class RadarStore: ObservableObject {
                 await hydrateStarredAvatarsIfNeeded()
             }
             rescheduleStarredAutoSync()
+            await checkForUpdatesOnLaunchIfNeeded()
         }
     }
 
@@ -300,6 +315,10 @@ final class RadarStore: ObservableObject {
             self.hideSuspectedSpam = decoded.hideSuspectedSpam ?? true
             self.radarMinStars = max(10, decoded.radarMinStars ?? 90)
             self.rankingSortOption = decoded.rankingSortOption ?? .decayVelocity
+            self.autoCheckUpdates = decoded.autoCheckUpdates ?? true
+            self.includePrereleaseUpdates = decoded.includePrereleaseUpdates ?? false
+            self.skippedUpdateVersion = decoded.skippedUpdateVersion
+            self.lastUpdateCheckAt = decoded.lastUpdateCheckAt
             return
         }
 
@@ -349,7 +368,11 @@ final class RadarStore: ObservableObject {
             radarIgnoredIDs: Array(radarIgnoredIDs),
             hideSuspectedSpam: hideSuspectedSpam,
             radarMinStars: radarMinStars,
-            rankingSortOption: rankingSortOption
+            rankingSortOption: rankingSortOption,
+            autoCheckUpdates: autoCheckUpdates,
+            includePrereleaseUpdates: includePrereleaseUpdates,
+            skippedUpdateVersion: skippedUpdateVersion,
+            lastUpdateCheckAt: lastUpdateCheckAt
         )
         if let data = try? JSONEncoder().encode(cfg) {
             try? data.write(to: configFileURL, options: .atomic)
@@ -2766,5 +2789,201 @@ final class RadarStore: ObservableObject {
         } catch {
             showBanner("移除 Skill 失败：\(error.localizedDescription)", isError: true)
         }
+    }
+
+    // MARK: - 应用在线自更新（GitHub Releases）
+    var currentAppVersionString: String {
+        AppUpdateService.currentAppVersion
+    }
+
+    var availableUpdateRelease: AppReleaseInfo? {
+        updateState.availableRelease
+    }
+
+    /// 侧边栏是否展示“发现新版本”提示徽标（已跳过的版本不打扰）
+    var shouldShowUpdateBadge: Bool {
+        guard let release = updateState.availableRelease else { return false }
+        if let skipped = skippedUpdateVersion,
+           AppUpdateService.normalizeVersion(skipped) == AppUpdateService.normalizeVersion(release.version) {
+            return false
+        }
+        return true
+    }
+
+    private var preferredGitHubTokenForUpdate: String? {
+        githubStarAccounts
+            .map { $0.token.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first(where: { !$0.isEmpty })
+    }
+
+    private func checkForUpdatesOnLaunchIfNeeded() async {
+        guard autoCheckUpdates else { return }
+        if let lastCheck = lastUpdateCheckAt, Date().timeIntervalSince(lastCheck) < 24 * 3600 {
+            return
+        }
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        await checkForUpdates(userInitiated: false)
+    }
+
+    func checkForUpdates(userInitiated: Bool) async {
+        if case .downloading = updateState {
+            if userInitiated { showUpdateSheet = true }
+            return
+        }
+        if case .installing = updateState {
+            if userInitiated { showUpdateSheet = true }
+            return
+        }
+
+        updateState = .checking
+        if userInitiated {
+            showUpdateSheet = true
+        }
+
+        do {
+            let latest = try await updateService.checkForUpdates(
+                includePrerelease: includePrereleaseUpdates,
+                githubToken: preferredGitHubTokenForUpdate
+            )
+            let now = Date()
+            lastUpdateCheckAt = now
+            saveConfig()
+
+            if let release = latest {
+                updateState = .available(release)
+                let isSkipped = skippedUpdateVersion.map {
+                    AppUpdateService.normalizeVersion($0) == AppUpdateService.normalizeVersion(release.version)
+                } ?? false
+                if userInitiated {
+                    showUpdateSheet = true
+                } else if !isSkipped {
+                    showBanner("发现新版本 GitRadar v\(release.version)，可在左下角点击升级")
+                }
+            } else {
+                updateState = .upToDate(checkedAt: now)
+                if userInitiated {
+                    showBanner("当前已是最新版本 GitRadar v\(currentAppVersionString)")
+                }
+            }
+        } catch {
+            if userInitiated {
+                updateState = .failed(message: error.localizedDescription, release: nil)
+                showUpdateSheet = true
+            } else {
+                // 静默检测失败时不弹窗打扰
+                updateState = .idle
+            }
+        }
+    }
+
+    func startDownloadAndInstallUpdate(_ release: AppReleaseInfo) {
+        guard !updateState.isBusy else { return }
+        guard let asset = release.primaryPackageAsset else {
+            updateState = .failed(message: AppUpdateError.noDownloadableAsset.localizedDescription, release: release)
+            return
+        }
+
+        // 源码调试模式下不执行原地替换，直接引导至 GitHub Release 页面
+        guard AppUpdateService.isRunningFromAppBundle else {
+            updateState = .failed(message: AppUpdateError.notRunningFromAppBundle.localizedDescription, release: release)
+            return
+        }
+
+        updateInstallTask?.cancel()
+        updateState = .downloading(release: release, progress: 0, receivedBytes: 0, totalBytes: asset.size)
+
+        updateInstallTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let downloadedURL = try await self.updateService.downloadAsset(asset) { [weak self] progress, received, total in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        if case .downloading = self.updateState {
+                            self.updateState = .downloading(
+                                release: release,
+                                progress: progress,
+                                receivedBytes: received,
+                                totalBytes: total > 0 ? total : asset.size
+                            )
+                        }
+                    }
+                }
+
+                try Task.checkCancellation()
+
+                await MainActor.run {
+                    self.updateState = .verifying(release: release)
+                }
+
+                try await self.updateService.verifyChecksumIfAvailable(
+                    downloadedFileURL: downloadedURL,
+                    assetName: asset.name,
+                    checksumsAsset: release.checksumsAsset
+                )
+
+                try Task.checkCancellation()
+
+                let extracted = try await Task.detached(priority: .userInitiated) {
+                    try self.updateService.extractAndValidateApp(from: downloadedURL)
+                }.value
+
+                try Task.checkCancellation()
+
+                await MainActor.run {
+                    self.updateState = .installing(release: release)
+                }
+
+                try self.updateService.launchAtomicInstaller(
+                    newAppURL: extracted.appURL,
+                    stagingDir: extracted.stagingDir,
+                    downloadedPackageURL: downloadedURL
+                )
+
+                // 给独立更新脚本一点启动缓冲时间，随后保存配置并优雅退出
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                await MainActor.run {
+                    self.saveConfig()
+                    NSApp.terminate(nil)
+                }
+            } catch is CancellationError {
+                await MainActor.run {
+                    self.updateState = .available(release)
+                }
+            } catch let updateError as AppUpdateError where {
+                if case .downloadCancelled = updateError { return true }
+                return false
+            }() {
+                await MainActor.run {
+                    self.updateState = .available(release)
+                }
+            } catch {
+                await MainActor.run {
+                    self.updateState = .failed(message: error.localizedDescription, release: release)
+                }
+            }
+        }
+    }
+
+    func cancelUpdateDownload() {
+        updateService.cancelActiveDownload()
+        updateInstallTask?.cancel()
+        updateInstallTask = nil
+        if let release = updateState.availableRelease {
+            updateState = .available(release)
+        } else {
+            updateState = .idle
+        }
+    }
+
+    func skipUpdateVersion(_ release: AppReleaseInfo) {
+        skippedUpdateVersion = AppUpdateService.normalizeVersion(release.version)
+        saveConfig()
+        showUpdateSheet = false
+        showBanner("已跳过 GitRadar v\(release.version)，你仍可在菜单栏随时手动检查更新")
+    }
+
+    func openReleasePageInBrowser(_ release: AppReleaseInfo? = nil) {
+        let target = release?.htmlURL ?? AppUpdateService.releasesPageURL
+        ExternalLauncher.openInBrowser(urlString: target.absoluteString)
     }
 }

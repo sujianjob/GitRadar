@@ -327,6 +327,48 @@ struct SidebarView: View {
                 Rectangle()
                     .fill(AppTheme.subtleBorder)
                     .frame(height: 1)
+
+                if store.shouldShowUpdateBadge, let release = store.availableUpdateRelease {
+                    Button {
+                        store.showUpdateSheet = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.accent)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("发现新版本 v\(release.version)")
+                                    .font(AppTheme.Typography.label)
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .lineLimit(1)
+                                Text("点击查看更新日志并一键升级")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(AppTheme.textMuted)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(AppTheme.accentSubtle)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(AppTheme.accent.opacity(0.28), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+                    .background(AppTheme.canvasBackground)
+                }
+
                 HStack(spacing: 8) {
                     if store.isScanning {
                         ProgressView()

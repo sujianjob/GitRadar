@@ -33,6 +33,10 @@ struct GitRadarApp: App {
                 Button("关于 GitRadar") {
                     store.openSettings(tab: .about)
                 }
+
+                Button("检查更新...") {
+                    Task { await store.checkForUpdates(userInitiated: true) }
+                }
             }
 
             CommandGroup(after: .newItem) {

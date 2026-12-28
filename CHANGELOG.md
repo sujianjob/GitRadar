@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.6.1] - 2026-12-28
+
+### Added
+- **原生应用内在线自更新（Auto-Update）**：
+  - 新增 `AppUpdateService` 与 `UpdateSheetView`，基于 GitHub Releases API 实现零第三方依赖的原生在线检测、SemVer 语义版本比对、实时进度下载（支持取消）、`CryptoKit` SHA-256 完整性校验、解压验证及脱离主进程的原子替换自重启流程（失败自动回滚、无写权限目录自动弹窗提权、自动清理 `com.apple.quarantine` 隔离属性）。
+  - 支持 `.zip` 更新包优先与 `.dmg` 兼容回退，自动复用已配置的 GitHub Token 降低 API 限流风险；源码调试运行模式自动保护，防止误覆盖开发构建目录。
+  - 在应用菜单栏新增「检查更新...」，在「偏好设置 → 关于我们」新增手动检查更新、启动每 24 小时自动静默检测开关、Pre-release 预发布通道开关与已跳过版本恢复；检测到新版本时在侧边栏左下角展示轻量升级提示卡片。
+- **构建脚本支持自动更新产物**：
+  - `scripts/build_app.sh` 新增生成 `dist/GitRadar-v{VERSION}.zip` 更新压缩包与 `dist/checksums.txt`（SHA-256 校验清单），供客户端在线升级直接校验安装。
+
+---
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
