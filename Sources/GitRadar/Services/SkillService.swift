@@ -262,19 +262,109 @@ enum SkillService {
         }
     }
 
+    // MARK: - Skill 目录名称校验与规范路径边界约束
+    private struct ValidatedSkillTarget {
+        let folderName: String
+        let rootPath: String
+        let targetDir: String
+    }
+
+    private static func validatedSkillTargetDirectory(
+        rawName: String,
+        rootDirectory: String
+    ) throws -> ValidatedSkillTarget {
+        let trimmedRoot = rootDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
+        let expandedRoot = (trimmedRoot as NSString).expandingTildeInPath
+        guard !expandedRoot.isEmpty else {
+            throw NSError(
+                domain: "SkillService",
+                code: 7,
+                userInfo: [NSLocalizedDescriptionKey: "目标 Skill 根目录不能为空"]
+            )
+        }
+
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw NSError(
+                domain: "SkillService",
+                code: 4,
+                userInfo: [NSLocalizedDescriptionKey: "Skill 名称不能为空"]
+            )
+        }
+
+        let hasPathSeparator = trimmed.contains("/") || trimmed.contains("\\")
+        let hasControlChar = trimmed.unicodeScalars.contains { scalar in
+            scalar.value == 0 || CharacterSet.controlCharacters.contains(scalar)
+        }
+        guard !hasPathSeparator && !hasControlChar else {
+            throw NSError(
+                domain: "SkillService",
+                code: 6,
+                userInfo: [NSLocalizedDescriptionKey: "Skill 目录名称不合法：不能包含路径分隔符或控制字符"]
+            )
+        }
+
+        let normalized = trimmed.replacingOccurrences(of: " ", with: "-")
+        guard !normalized.isEmpty,
+              normalized != ".",
+              normalized != "..",
+              !normalized.hasPrefix("."),
+              normalized.utf8.count <= 255 else {
+            throw NSError(
+                domain: "SkillService",
+                code: 6,
+                userInfo: [NSLocalizedDescriptionKey: "Skill 目录名称不合法：不能为 '.'、'..'、以 '.' 开头或超过长度限制"]
+            )
+        }
+
+        let canonicalRoot = URL(fileURLWithPath: expandedRoot, isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+        let candidateTarget = canonicalRoot
+            .appendingPathComponent(normalized, isDirectory: true)
+            .standardizedFileURL
+
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: candidateTarget.path),
+           (attrs[.type] as? FileAttributeType) == .typeSymbolicLink {
+            throw NSError(
+                domain: "SkillService",
+                code: 7,
+                userInfo: [NSLocalizedDescriptionKey: "目标 Skill 路径不能为符号链接"]
+            )
+        }
+
+        let resolvedTarget = candidateTarget
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+
+        let canonicalRootPath = canonicalRoot.path
+        let candidateParentPath = candidateTarget.deletingLastPathComponent().standardizedFileURL.path
+        let resolvedParentPath = resolvedTarget.deletingLastPathComponent().standardizedFileURL.path
+
+        guard candidateParentPath == canonicalRootPath,
+              resolvedParentPath == canonicalRootPath,
+              resolvedTarget.lastPathComponent == normalized else {
+            throw NSError(
+                domain: "SkillService",
+                code: 7,
+                userInfo: [NSLocalizedDescriptionKey: "目标路径超出允许的 Skill 根目录范围"]
+            )
+        }
+
+        return ValidatedSkillTarget(
+            folderName: normalized,
+            rootPath: canonicalRootPath,
+            targetDir: resolvedTarget.path
+        )
+    }
+
     // MARK: - 4. 一键安装远程 Skill 到本地目录
     static func installRemoteSkill(
         _ skill: RemoteSkill,
         toRootDirectory rootDir: String
     ) async throws -> String {
-        let expandedRoot = (rootDir as NSString).expandingTildeInPath
-        let safeFolderName = skill.name
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: " ", with: "-")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let folderName = safeFolderName.isEmpty ? "skill" : safeFolderName
-        let targetDir = (expandedRoot as NSString).appendingPathComponent(folderName)
-        let targetFile = (targetDir as NSString).appendingPathComponent("SKILL.md")
+        let target = try validatedSkillTargetDirectory(rawName: skill.name, rootDirectory: rootDir)
+        let targetFile = (target.targetDir as NSString).appendingPathComponent("SKILL.md")
 
         var content = skill.markdownContent
         if content == nil, let url = URL(string: skill.rawSkillURL) {
@@ -286,9 +376,9 @@ enum SkillService {
         }
 
         let fm = FileManager.default
-        try fm.createDirectory(atPath: targetDir, withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: target.targetDir, withIntermediateDirectories: true)
         try finalContent.write(toFile: targetFile, atomically: true, encoding: .utf8)
-        return targetDir
+        return target.targetDir
     }
 
     // MARK: - 5. 从模板新建本地 Skill
@@ -297,30 +387,21 @@ enum SkillService {
         description: String,
         targetRootDirectory: String
     ) throws -> String {
-        let trimmedName = name
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: " ", with: "-")
-            .replacingOccurrences(of: "/", with: "-")
-        guard !trimmedName.isEmpty else {
-            throw NSError(domain: "SkillService", code: 4, userInfo: [NSLocalizedDescriptionKey: "Skill 名称不能为空"])
-        }
-
-        let expandedRoot = (targetRootDirectory as NSString).expandingTildeInPath
-        let targetDir = (expandedRoot as NSString).appendingPathComponent(trimmedName)
-        let targetFile = (targetDir as NSString).appendingPathComponent("SKILL.md")
+        let target = try validatedSkillTargetDirectory(rawName: name, rootDirectory: targetRootDirectory)
+        let targetFile = (target.targetDir as NSString).appendingPathComponent("SKILL.md")
 
         let fm = FileManager.default
-        try fm.createDirectory(atPath: targetDir, withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: target.targetDir, withIntermediateDirectories: true)
 
         let descText = description.trimmingCharacters(in: .whitespacesAndNewlines)
         let effectiveDesc = descText.isEmpty ? "自定义 AI Agent Skill 规范与工作流" : descText
         let template = """
         ---
-        name: \(trimmedName)
+        name: \(target.folderName)
         description: \(effectiveDesc)
         ---
 
-        # \(trimmedName)
+        # \(target.folderName)
 
         \(effectiveDesc)
 
@@ -333,7 +414,7 @@ enum SkillService {
         """
 
         try template.write(toFile: targetFile, atomically: true, encoding: .utf8)
-        return targetDir
+        return target.targetDir
     }
 
     // MARK: - 6. 从本地文件夹导入 Skill
@@ -342,20 +423,28 @@ enum SkillService {
         targetRootDirectory: String
     ) throws -> String {
         let fm = FileManager.default
-        let skillFile = (sourceFolderPath as NSString).appendingPathComponent("SKILL.md")
+        let expandedSource = (sourceFolderPath as NSString).expandingTildeInPath
+        let skillFile = (expandedSource as NSString).appendingPathComponent("SKILL.md")
         guard fm.fileExists(atPath: skillFile) else {
             throw NSError(domain: "SkillService", code: 5, userInfo: [NSLocalizedDescriptionKey: "所选目录中未找到 SKILL.md 文件"])
         }
 
-        let folderName = URL(fileURLWithPath: sourceFolderPath).lastPathComponent
-        let expandedRoot = (targetRootDirectory as NSString).expandingTildeInPath
-        try fm.createDirectory(atPath: expandedRoot, withIntermediateDirectories: true)
-        let targetDir = (expandedRoot as NSString).appendingPathComponent(folderName)
+        let folderName = URL(fileURLWithPath: expandedSource).lastPathComponent
+        let target = try validatedSkillTargetDirectory(rawName: folderName, rootDirectory: targetRootDirectory)
 
-        if fm.fileExists(atPath: targetDir) {
-            try fm.removeItem(atPath: targetDir)
+        let canonicalSource = URL(fileURLWithPath: expandedSource, isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+        guard canonicalSource.path != target.targetDir else {
+            throw NSError(domain: "SkillService", code: 8, userInfo: [NSLocalizedDescriptionKey: "源目录与目标目录相同，无需重复导入"])
         }
-        try fm.copyItem(atPath: sourceFolderPath, toPath: targetDir)
-        return targetDir
+
+        try fm.createDirectory(atPath: target.rootPath, withIntermediateDirectories: true)
+
+        if fm.fileExists(atPath: target.targetDir) {
+            try fm.removeItem(atPath: target.targetDir)
+        }
+        try fm.copyItem(atPath: expandedSource, toPath: target.targetDir)
+        return target.targetDir
     }
 }

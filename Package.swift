@@ -20,6 +20,14 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI")
             ]
+        ),
+        .testTarget(
+            name: "GitRadarTests",
+            dependencies: ["GitRadar"],
+            path: "Tests/GitRadarTests",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
         )
     ]
 )
