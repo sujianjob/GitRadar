@@ -331,9 +331,12 @@ final class RadarStore: ObservableObject {
         self.groups = defaultGroups
 
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let defaultAIDir = (home as NSString).appendingPathComponent("AI")
-        if FileManager.default.fileExists(atPath: defaultAIDir) {
-            self.watchedDirectories = [WatchedDirectory(path: defaultAIDir, maxDepth: 3)]
+        for candidateName in ["Projects", "Developer", "Code"] {
+            let candidateDir = (home as NSString).appendingPathComponent(candidateName)
+            if FileManager.default.fileExists(atPath: candidateDir) {
+                self.watchedDirectories = [WatchedDirectory(path: candidateDir, maxDepth: 3)]
+                break
+            }
         }
         saveConfig()
     }

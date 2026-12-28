@@ -1507,9 +1507,9 @@ struct MainWindowView: View {
                     .tint(AppTheme.accent)
 
                     Button {
-                        store.addQuickDirectory("~/AI")
+                        store.addQuickDirectory("~/Projects")
                     } label: {
-                        Text("扫描 ~/AI 目录")
+                        Text("扫描 ~/Projects 目录")
                     }
                     .buttonStyle(.bordered)
                 }

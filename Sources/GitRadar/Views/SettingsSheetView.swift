@@ -12,6 +12,7 @@ struct SettingsSheetView: View {
     @State private var newStarUsername: String = ""
     @State private var newStarNote: String = ""
     @State private var newStarToken: String = ""
+    @State private var showStarTokenPlaintext: Bool = false
     @State private var editingAccountOriginalUsername: String? = nil
     @State private var isTestingStarToken: Bool = false
     @State private var starTokenTestMessage: String? = nil
@@ -347,7 +348,7 @@ struct SettingsSheetView: View {
                 .controlSize(.small)
                 .fixedSize()
 
-                let availableCandidates = ["~/AI", "~/Projects", "~/Developer", "~/Desktop"].filter { candidate in
+                let availableCandidates = ["~/Projects", "~/Developer", "~/Code", "~/Desktop"].filter { candidate in
                     let expanded = (candidate as NSString).expandingTildeInPath
                     return FileManager.default.fileExists(atPath: expanded)
                         && !store.watchedDirectories.contains(where: { $0.path == expanded })
@@ -736,7 +737,7 @@ struct SettingsSheetView: View {
                 }
 
                 HStack(spacing: 8) {
-                    TextField("GitHub 用户名（如 sujianjob）", text: $newStarUsername)
+                    TextField("GitHub 用户名（如 octocat）", text: $newStarUsername)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12))
                         .frame(width: 170)
@@ -746,13 +747,35 @@ struct SettingsSheetView: View {
                         .font(.system(size: 12))
                         .frame(width: 145)
 
-                    SecureField("Token（ghp_... 或 github_pat_...）", text: $newStarToken)
+                    ZStack(alignment: .trailing) {
+                        Group {
+                            if showStarTokenPlaintext {
+                                TextField("Token（ghp_... 或 github_pat_...）", text: $newStarToken)
+                            } else {
+                                SecureField("Token（ghp_... 或 github_pat_...）", text: $newStarToken)
+                            }
+                        }
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12))
                         .frame(maxWidth: .infinity)
                         .onChange(of: newStarToken) { _, _ in
                             starTokenTestMessage = nil
                         }
+
+                        Button {
+                            showStarTokenPlaintext.toggle()
+                        } label: {
+                            Image(systemName: showStarTokenPlaintext ? "eye.slash" : "eye")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(AppTheme.textMuted)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 2)
+                        .help(showStarTokenPlaintext ? "隐藏 Token" : "查看明文 Token")
+                    }
 
                     Button {
                         let tokenToTest = newStarToken

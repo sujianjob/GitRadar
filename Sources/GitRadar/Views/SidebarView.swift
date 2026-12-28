@@ -9,6 +9,7 @@ struct SidebarView: View {
     @State private var newAccountUsername: String = ""
     @State private var newAccountToken: String = ""
     @State private var newAccountNote: String = ""
+    @State private var showAccountTokenPlaintext: Bool = false
     @State private var isTestingAccountToken: Bool = false
     @State private var accountTokenTestMessage: String? = nil
     @State private var accountTokenTestSuccess: Bool = false
@@ -545,7 +546,7 @@ struct SidebarView: View {
                 Text("GitHub 用户名")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                TextField("例如：sujianjob", text: $newAccountUsername)
+                TextField("例如：octocat", text: $newAccountUsername)
                     .textFieldStyle(.roundedBorder)
             }
 
@@ -578,11 +579,33 @@ struct SidebarView: View {
                 }
 
                 HStack(spacing: 8) {
-                    SecureField("ghp_... 或 github_pat_...", text: $newAccountToken)
+                    ZStack(alignment: .trailing) {
+                        Group {
+                            if showAccountTokenPlaintext {
+                                TextField("ghp_... 或 github_pat_...", text: $newAccountToken)
+                            } else {
+                                SecureField("ghp_... 或 github_pat_...", text: $newAccountToken)
+                            }
+                        }
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: newAccountToken) { _, _ in
                             accountTokenTestMessage = nil
                         }
+
+                        Button {
+                            showAccountTokenPlaintext.toggle()
+                        } label: {
+                            Image(systemName: showAccountTokenPlaintext ? "eye.slash" : "eye")
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.textMuted)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 2)
+                        .help(showAccountTokenPlaintext ? "隐藏 Token" : "查看明文 Token")
+                    }
 
                     Button {
                         let tokenToTest = newAccountToken
@@ -675,6 +698,7 @@ struct SidebarView: View {
         .onAppear {
             accountTokenTestMessage = nil
             isTestingAccountToken = false
+            showAccountTokenPlaintext = false
             if let editing = store.editingGitHubAccount {
                 newAccountUsername = editing.username
                 newAccountNote = editing.note
