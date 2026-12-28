@@ -2939,11 +2939,18 @@ final class RadarStore: ObservableObject {
                     downloadedPackageURL: downloadedURL
                 )
 
-                // 给独立更新脚本一点启动缓冲时间，随后保存配置并优雅退出
-                try? await Task.sleep(nanoseconds: 400_000_000)
+                // 给独立更新脚本一点启动缓冲时间，随后关闭模态弹窗、保存配置并退出
+                try? await Task.sleep(nanoseconds: 250_000_000)
                 await MainActor.run {
                     self.saveConfig()
-                    NSApp.terminate(nil)
+                    self.showUpdateSheet = false
+                    // 模态 Sheet 存在时 NSApp.terminate(nil) 可能被 macOS 阻止，因此同时加 0.5s 兜底退出
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        NSApp.terminate(nil)
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
+                        Foundation.exit(0)
+                    }
                 }
             } catch is CancellationError {
                 await MainActor.run {

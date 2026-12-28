@@ -585,86 +585,112 @@ final class AppUpdateService: @unchecked Sendable {
         let pid = ProcessInfo.processInfo.processIdentifier
         let scriptURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("gitradar_updater_\(UUID().uuidString).sh")
+        let logDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("GitRadar", isDirectory: true)
+        try? FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
+        let logURL = logDir.appendingPathComponent("updater.log")
 
-        let scriptContent = """
-        #!/usr/bin/env bash
-        set -euo pipefail
-
-        OLD_PID=\(pid)
-        TARGET_APP=\(shellQuote(targetAppURL.path))
-        NEW_APP=\(shellQuote(newAppURL.path))
-        STAGING_DIR=\(shellQuote(stagingDir.path))
-        DOWNLOAD_DIR=\(shellQuote(downloadedPackageURL.deletingLastPathComponent().path))
-        SCRIPT_SELF=\(shellQuote(scriptURL.path))
-        BACKUP_APP="${TARGET_APP}.backup.$$"
-
-        cleanup() {
-            rm -rf "$STAGING_DIR" "$DOWNLOAD_DIR" "$SCRIPT_SELF" >/dev/null 2>&1 || true
-        }
-        trap cleanup EXIT
-
-        # 1. 等待旧进程完全退出（最长 15 秒）
-        for _ in $(seq 1 75); do
-            if ! kill -0 "$OLD_PID" 2>/dev/null; then
-                break
-            fi
-            sleep 0.2
-        done
-
-        PARENT_DIR="$(dirname "$TARGET_APP")"
-
-        # 2. 原子备份、替换与失败回滚
-        if [ -w "$PARENT_DIR" ] && [ -w "$TARGET_APP" ]; then
-            if [ -e "$TARGET_APP" ]; then
-                mv "$TARGET_APP" "$BACKUP_APP"
-            fi
-            if ditto "$NEW_APP" "$TARGET_APP"; then
-                xattr -rd com.apple.quarantine "$TARGET_APP" >/dev/null 2>&1 || true
-                rm -rf "$BACKUP_APP" >/dev/null 2>&1 || true
-            else
-                rm -rf "$TARGET_APP" >/dev/null 2>&1 || true
-                if [ -e "$BACKUP_APP" ]; then
-                    mv "$BACKUP_APP" "$TARGET_APP"
-                fi
-                open -n "$TARGET_APP" >/dev/null 2>&1 || true
-                exit 1
-            fi
-        else
-            # 目录无写权限（例如管理员所有权的 /Applications）时通过系统原生密码弹窗提权
-            /usr/bin/osascript - "$TARGET_APP" "$NEW_APP" "$BACKUP_APP" <<'APPLESCRIPT'
-            on run argv
-                set targetApp to item 1 of argv
-                set newApp to item 2 of argv
-                set backupApp to item 3 of argv
-                set cmd to "set -e; " & ¬
-                    "if [ -e " & quoted form of targetApp & " ]; then mv " & quoted form of targetApp & " " & quoted form of backupApp & "; fi; " & ¬
-                    "if ditto " & quoted form of newApp & " " & quoted form of targetApp & "; then " & ¬
-                    "xattr -rd com.apple.quarantine " & quoted form of targetApp & " >/dev/null 2>&1 || true; " & ¬
-                    "rm -rf " & quoted form of backupApp & "; " & ¬
-                    "else " & ¬
-                    "rm -rf " & quoted form of targetApp & "; " & ¬
-                    "if [ -e " & quoted form of backupApp & " ]; then mv " & quoted form of backupApp & " " & quoted form of targetApp & "; fi; " & ¬
-                    "exit 1; fi"
-                do shell script cmd with administrator privileges
-            end run
-            APPLESCRIPT
-        fi
-
-        # 3. 启动新版 GitRadar.app
-        open -n "$TARGET_APP"
-        """
+        let scriptLines: [String] = [
+            "#!/usr/bin/env bash",
+            "set -euo pipefail",
+            "",
+            "OLD_PID=\(pid)",
+            "TARGET_APP=\(shellQuote(targetAppURL.path))",
+            "NEW_APP=\(shellQuote(newAppURL.path))",
+            "STAGING_DIR=\(shellQuote(stagingDir.path))",
+            "DOWNLOAD_DIR=\(shellQuote(downloadedPackageURL.deletingLastPathComponent().path))",
+            "SCRIPT_SELF=\(shellQuote(scriptURL.path))",
+            "BACKUP_APP=\"${TARGET_APP}.backup.$$\"",
+            "",
+            "echo \"[$(date '+%Y-%m-%d %H:%M:%S')] GitRadar updater started (OLD_PID=${OLD_PID}, TARGET=${TARGET_APP})\"",
+            "",
+            "cleanup() {",
+            "    rm -rf \"$STAGING_DIR\" \"$DOWNLOAD_DIR\" \"$SCRIPT_SELF\" >/dev/null 2>&1 || true",
+            "}",
+            "trap cleanup EXIT",
+            "",
+            "# 1. 等待旧进程完全退出（最长 15 秒）",
+            "for _ in $(seq 1 75); do",
+            "    if ! kill -0 \"$OLD_PID\" 2>/dev/null; then",
+            "        break",
+            "    fi",
+            "    sleep 0.2",
+            "done",
+            "",
+            "if kill -0 \"$OLD_PID\" 2>/dev/null; then",
+            "    echo \"[updater] OLD_PID=${OLD_PID} still alive, sending SIGTERM\"",
+            "    kill -TERM \"$OLD_PID\" 2>/dev/null || true",
+            "    sleep 1",
+            "fi",
+            "",
+            "PARENT_DIR=\"$(dirname \"$TARGET_APP\")\"",
+            "",
+            "# 2. 原子备份、替换与失败回滚",
+            "if [ -w \"$PARENT_DIR\" ] && [ -w \"$TARGET_APP\" ]; then",
+            "    echo \"[updater] Direct replace in writable directory\"",
+            "    if [ -e \"$TARGET_APP\" ]; then",
+            "        mv \"$TARGET_APP\" \"$BACKUP_APP\"",
+            "    fi",
+            "    if ditto \"$NEW_APP\" \"$TARGET_APP\"; then",
+            "        xattr -rd com.apple.quarantine \"$TARGET_APP\" >/dev/null 2>&1 || true",
+            "        rm -rf \"$BACKUP_APP\" >/dev/null 2>&1 || true",
+            "        echo \"[updater] Direct replace succeeded\"",
+            "    else",
+            "        echo \"[updater] Direct replace failed, rolling back\"",
+            "        rm -rf \"$TARGET_APP\" >/dev/null 2>&1 || true",
+            "        if [ -e \"$BACKUP_APP\" ]; then",
+            "            mv \"$BACKUP_APP\" \"$TARGET_APP\"",
+            "        fi",
+            "        open -a \"$TARGET_APP\" >/dev/null 2>&1 || true",
+            "        exit 1",
+            "    fi",
+            "else",
+            "    echo \"[updater] Requesting administrator privileges via osascript\"",
+            "    /usr/bin/osascript - \"$TARGET_APP\" \"$NEW_APP\" \"$BACKUP_APP\" <<'APPLESCRIPT'",
+            "on run argv",
+            "    set targetApp to item 1 of argv",
+            "    set newApp to item 2 of argv",
+            "    set backupApp to item 3 of argv",
+            "    set cmd to \"set -e; \" & ¬",
+            "        \"if [ -e \" & quoted form of targetApp & \" ]; then mv \" & quoted form of targetApp & \" \" & quoted form of backupApp & \"; fi; \" & ¬",
+            "        \"if ditto \" & quoted form of newApp & \" \" & quoted form of targetApp & \"; then \" & ¬",
+            "        \"xattr -rd com.apple.quarantine \" & quoted form of targetApp & \" >/dev/null 2>&1 || true; \" & ¬",
+            "        \"rm -rf \" & quoted form of backupApp & \"; \" & ¬",
+            "        \"else \" & ¬",
+            "        \"rm -rf \" & quoted form of targetApp & \"; \" & ¬",
+            "        \"if [ -e \" & quoted form of backupApp & \" ]; then mv \" & quoted form of backupApp & \" \" & quoted form of targetApp & \"; fi; \" & ¬",
+            "        \"exit 1; fi\"",
+            "    do shell script cmd with administrator privileges",
+            "end run",
+            "APPLESCRIPT",
+            "fi",
+            "",
+            "# 3. 启动新版 GitRadar.app",
+            "echo \"[updater] Launching updated app: $TARGET_APP\"",
+            "open -n -a \"$TARGET_APP\" || open \"$TARGET_APP\"",
+            "echo \"[updater] Done\""
+        ]
+        let scriptContent = scriptLines.joined(separator: "\n") + "\n"
 
         do {
             try scriptContent.write(to: scriptURL, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
 
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
-            process.arguments = ["/bin/bash", scriptURL.path]
-            process.standardInput = FileHandle.nullDevice
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-            try process.run()
+            // 通过 /bin/sh 后台脱离启动，使更新脚本由 launchd (PID 1) 接管，避免主进程退出时被连带终止
+            let launcher = Process()
+            launcher.executableURL = URL(fileURLWithPath: "/bin/sh")
+            launcher.arguments = [
+                "-c",
+                "nohup /bin/bash \"$1\" >\"$2\" 2>&1 </dev/null &",
+                "_",
+                scriptURL.path,
+                logURL.path
+            ]
+            launcher.standardInput = FileHandle.nullDevice
+            launcher.standardOutput = FileHandle.nullDevice
+            launcher.standardError = FileHandle.nullDevice
+            try launcher.run()
+            launcher.waitUntilExit()
         } catch {
             throw AppUpdateError.installerLaunchFailed(error.localizedDescription)
         }
