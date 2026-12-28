@@ -2081,199 +2081,223 @@ struct SettingsSheetView: View {
 
     // MARK: - Tab 6: 关于我们与版本信息
     private var aboutUsTab: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // 顶部品牌卡片
-            HStack(spacing: 16) {
-                if let appIcon = NSApp.applicationIconImage {
-                    Image(nsImage: appIcon)
-                        .resizable()
-                        .frame(width: 60, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text("GitRadar")
-                            .font(.system(size: 18, weight: .bold))
-                        Text("v\(appVersionString)")
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 4).fill(AppTheme.subtleSurface))
-                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(AppTheme.hairlineBorder, lineWidth: 1))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // 顶部品牌卡片
+                HStack(spacing: 16) {
+                    if let appIcon = NSApp.applicationIconImage {
+                        Image(nsImage: appIcon)
+                            .resizable()
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
-                    Text("macOS 原生全平台本地 Git 仓库全景管理工具")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-
-                    Text("GitHub · GitLab · Gitee · Bitbucket · Gitea/Codeberg · 自建 Git · 本地仓库")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                }
-
-                Spacer()
-
-                Button {
-                    dismiss()
-                    Task { await store.checkForUpdates(userInitiated: true) }
-                } label: {
-                    HStack(spacing: 6) {
-                        if case .checking = store.updateState {
-                            ProgressView()
-                                .controlSize(.mini)
-                        } else {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.system(size: 11, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text("GitRadar")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("v\(appVersionString)")
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(RoundedRectangle(cornerRadius: 4).fill(AppTheme.subtleSurface))
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(AppTheme.hairlineBorder, lineWidth: 1))
                         }
-                        Text(store.availableUpdateRelease != nil ? "查看新版本" : "检查更新")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.accent)
-                .controlSize(.small)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(AppTheme.cardBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(AppTheme.hairlineBorder, lineWidth: 1)
-            )
 
-            // 版本与环境详情表格卡片
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    Text("属性项")
-                        .frame(width: 170, alignment: .leading)
-                    Text("详细信息")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(AppTheme.subtleSurface)
+                        Text("macOS 原生全平台本地 Git 仓库全景管理工具")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
 
-                Divider()
-
-                VStack(spacing: 0) {
-                    aboutTableRow(label: "应用标识", value: "GitRadar (com.gitradar.app)")
-                    Divider().padding(.horizontal, 16).opacity(0.5)
-                    aboutTableRow(label: "当前版本", value: "v\(appVersionString) (Release · Tag v\(appVersionString))")
-                    Divider().padding(.horizontal, 16).opacity(0.5)
-                    aboutTableRow(label: "技术架构", value: "macOS Native · Swift 6 + SwiftUI + AppKit (Apple Silicon)")
-                    Divider().padding(.horizontal, 16).opacity(0.5)
-                    aboutTableRow(label: "操作系统版本", value: ProcessInfo.processInfo.operatingSystemVersionString)
-                    Divider().padding(.horizontal, 16).opacity(0.5)
-                    aboutTableRow(label: "当前监控统计", value: "共扫描 \(store.repositories.count) 个仓库（可见 \(store.visibleRepositories.count) 个，已过滤 \(store.excludedRepositories.count) 个）")
-                    Divider().padding(.horizontal, 16).opacity(0.5)
-                    aboutTableRow(label: "隐私与安全机制", value: "纯本地离线运行，配置与缓存仅存储于本机，不上传任何代码或仓库信息")
-                    Divider().padding(.horizontal, 16).opacity(0.5)
-                    aboutTableRow(label: "开源协议与版权", value: "MIT License · © 2026 GitRadar")
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(AppTheme.cardBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(AppTheme.hairlineBorder, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            // 应用在线更新偏好卡片
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("应用在线更新", systemImage: "arrow.down.circle")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                    Spacer()
-                    if let release = store.availableUpdateRelease {
-                        Button("发现 v\(release.version) · 立即升级") {
-                            dismiss()
-                            store.showUpdateSheet = true
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(AppTheme.accent)
-                    } else if let checkedAt = store.lastUpdateCheckAt {
-                        Text("上次检查：\(formatUpdateCheckTime(checkedAt))")
+                        Text("GitHub · GitLab · Gitee · Bitbucket · Gitea/Codeberg · 自建 Git · 本地仓库")
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-                }
 
-                Toggle(isOn: Binding(
-                    get: { store.autoCheckUpdates },
-                    set: { newValue in
-                        store.autoCheckUpdates = newValue
-                        store.saveConfig()
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("启动时自动检查更新")
-                            .font(.system(size: 12.5, weight: .medium))
-                        Text("每 24 小时静默查询 GitHub Releases，发现新版本时在左下角提示，不打断工作流")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .toggleStyle(.switch)
+                    Spacer(minLength: 12)
 
-                Divider().opacity(0.5)
-
-                Toggle(isOn: Binding(
-                    get: { store.includePrereleaseUpdates },
-                    set: { newValue in
-                        store.includePrereleaseUpdates = newValue
-                        store.saveConfig()
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("接收预发布版本 (Pre-release)")
-                            .font(.system(size: 12.5, weight: .medium))
-                        Text("提前体验 Beta / RC 测试版功能，默认仅接收稳定正式版")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .toggleStyle(.switch)
-
-                if let skipped = store.skippedUpdateVersion, !skipped.isEmpty {
-                    Divider().opacity(0.5)
-                    HStack {
-                        Text("已忽略版本提示：v\(skipped)")
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("恢复提醒") {
-                            store.skippedUpdateVersion = nil
-                            store.saveConfig()
+                    Button {
+                        dismiss()
+                        Task {
+                            try? await Task.sleep(nanoseconds: 150_000_000)
+                            await store.checkForUpdates(userInitiated: true)
                         }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(AppTheme.accent)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if case .checking = store.updateState {
+                                ProgressView()
+                                    .controlSize(.mini)
+                            } else {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            Text(store.availableUpdateRelease != nil ? "查看新版本" : "检查更新")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                    .controlSize(.small)
+                    .fixedSize()
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+
+                // 应用在线更新偏好卡片
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Label("应用在线更新", systemImage: "arrow.down.circle")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        if let release = store.availableUpdateRelease {
+                            Button("发现 v\(release.version) · 立即升级") {
+                                dismiss()
+                                Task {
+                                    try? await Task.sleep(nanoseconds: 150_000_000)
+                                    store.showUpdateSheet = true
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(AppTheme.accent)
+                            .fixedSize()
+                        } else if let checkedAt = store.lastUpdateCheckAt {
+                            Text("上次检查：\(formatUpdateCheckTime(checkedAt))")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    HStack(alignment: .center, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("启动时自动检查更新")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("每 24 小时静默查询 GitHub Releases，发现新版本时在左下角提示，不打断工作流")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 12)
+                        Toggle("", isOn: Binding(
+                            get: { store.autoCheckUpdates },
+                            set: { newValue in
+                                store.autoCheckUpdates = newValue
+                                store.saveConfig()
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+
+                    Divider().opacity(0.5)
+
+                    HStack(alignment: .center, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("接收预发布版本 (Pre-release)")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("提前体验 Beta / RC 测试版功能，默认仅接收稳定正式版")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 12)
+                        Toggle("", isOn: Binding(
+                            get: { store.includePrereleaseUpdates },
+                            set: { newValue in
+                                store.includePrereleaseUpdates = newValue
+                                store.saveConfig()
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+
+                    if let skipped = store.skippedUpdateVersion, !skipped.isEmpty {
+                        Divider().opacity(0.5)
+                        HStack {
+                            Text("已忽略版本提示：v\(skipped)")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("恢复提醒") {
+                                store.skippedUpdateVersion = nil
+                                store.saveConfig()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(AppTheme.accent)
+                            .fixedSize()
+                        }
                     }
                 }
-            }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(AppTheme.cardBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(AppTheme.hairlineBorder, lineWidth: 1)
-            )
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
 
-            Spacer(minLength: 0)
+                // 版本与环境详情表格卡片
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 12) {
+                        Text("属性项")
+                            .frame(width: 170, alignment: .leading)
+                        Text("详细信息")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(AppTheme.subtleSurface)
+
+                    Divider()
+
+                    VStack(spacing: 0) {
+                        aboutTableRow(label: "应用标识", value: "GitRadar (com.gitradar.app)")
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+                        aboutTableRow(label: "当前版本", value: "v\(appVersionString) (Release · Tag v\(appVersionString))")
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+                        aboutTableRow(label: "技术架构", value: "macOS Native · Swift 6 + SwiftUI + AppKit (Universal)")
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+                        aboutTableRow(label: "操作系统版本", value: ProcessInfo.processInfo.operatingSystemVersionString)
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+                        aboutTableRow(label: "当前监控统计", value: "共扫描 \(store.repositories.count) 个仓库（可见 \(store.visibleRepositories.count) 个，已过滤 \(store.excludedRepositories.count) 个）")
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+                        aboutTableRow(label: "隐私与安全机制", value: "纯本地离线运行，配置与缓存仅存储于本机，不上传任何代码或仓库信息")
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+                        aboutTableRow(label: "开源协议与版权", value: "MIT License · © 2026 GitRadar")
+                    }
+                }
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AppTheme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(AppTheme.hairlineBorder, lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .padding(18)
         }
-        .padding(18)
     }
 
     private func formatUpdateCheckTime(_ date: Date) -> String {

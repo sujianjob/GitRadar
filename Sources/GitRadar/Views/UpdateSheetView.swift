@@ -41,7 +41,9 @@ struct UpdateSheetView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(AppTheme.cardBackground)
+            .fixedSize(horizontal: false, vertical: true)
 
             Rectangle()
                 .fill(AppTheme.subtleBorder)
@@ -50,7 +52,8 @@ struct UpdateSheetView: View {
             // MARK: 主体内容区
             contentBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 18)
                 .background(AppTheme.canvasBackground)
 
             Rectangle()
@@ -61,19 +64,22 @@ struct UpdateSheetView: View {
             footerBar
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
                 .background(AppTheme.cardBackground)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: 520, height: sheetHeight)
+        .background(AppTheme.canvasBackground)
     }
 
     private var sheetHeight: CGFloat {
         switch store.updateState {
         case .available, .downloading, .verifying, .installing:
-            return 440
+            return 460
         case .failed(_, let release) where release != nil:
-            return 440
+            return 460
         default:
-            return 250
+            return 310
         }
     }
 
@@ -123,19 +129,19 @@ struct UpdateSheetView: View {
         switch store.updateState {
         case .idle, .checking:
             VStack(spacing: 12) {
-                Spacer()
+                Spacer(minLength: 0)
                 ProgressView()
                     .controlSize(.regular)
                 Text("正在连接 GitHub Releases 获取最新版本信息…")
                     .font(AppTheme.Typography.body)
                     .foregroundStyle(AppTheme.textSecondary)
-                Spacer()
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .upToDate:
             VStack(spacing: 10) {
-                Spacer()
+                Spacer(minLength: 0)
                 Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 32))
                     .foregroundStyle(AppTheme.statusClean)
@@ -145,9 +151,9 @@ struct UpdateSheetView: View {
                 Text("当前已同步至最新发布的版本，无需升级。")
                     .font(AppTheme.Typography.caption)
                     .foregroundStyle(AppTheme.textSecondary)
-                Spacer()
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .available(let release):
             releaseDetailsView(release: release, statusSection: nil)
@@ -318,17 +324,23 @@ struct UpdateSheetView: View {
                 .buttonStyle(.plain)
                 .font(AppTheme.Typography.caption)
                 .foregroundStyle(AppTheme.accent)
+                .fixedSize()
 
                 Spacer()
 
                 Button("重新检查") {
                     Task { await store.checkForUpdates(userInitiated: true) }
                 }
+                .controlSize(.regular)
+                .fixedSize()
+
                 Button("完成") {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(AppTheme.accent)
+                .controlSize(.regular)
+                .fixedSize()
 
             case .available(let release):
                 Button("跳过此版本") {
@@ -337,6 +349,7 @@ struct UpdateSheetView: View {
                 .buttonStyle(.plain)
                 .font(AppTheme.Typography.caption)
                 .foregroundStyle(AppTheme.textMuted)
+                .fixedSize()
 
                 Button("在浏览器中查看") {
                     store.openReleasePageInBrowser(release)
@@ -344,12 +357,14 @@ struct UpdateSheetView: View {
                 .buttonStyle(.plain)
                 .font(AppTheme.Typography.caption)
                 .foregroundStyle(AppTheme.accent)
+                .fixedSize()
 
                 Spacer()
 
                 Button("稍后提醒") {
                     dismiss()
                 }
+                .fixedSize()
 
                 if AppUpdateService.isRunningFromAppBundle && release.primaryPackageAsset != nil {
                     Button("立即下载并更新") {
@@ -357,12 +372,14 @@ struct UpdateSheetView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(AppTheme.accent)
+                    .fixedSize()
                 } else {
                     Button("前往 GitHub 下载") {
                         store.openReleasePageInBrowser(release)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(AppTheme.accent)
+                    .fixedSize()
                 }
 
             case .downloading:
@@ -370,6 +387,7 @@ struct UpdateSheetView: View {
                 Button("取消下载") {
                     store.cancelUpdateDownload()
                 }
+                .fixedSize()
 
             case .verifying, .installing:
                 Spacer()
