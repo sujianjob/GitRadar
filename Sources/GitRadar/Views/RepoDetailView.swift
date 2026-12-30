@@ -181,10 +181,22 @@ struct RepoDetailView: View {
                 }
             }
 
-            // 第二行：Finder、远程主页、分支切换、收藏与分组
+            // 第二行：Finder、编辑器、终端、远程主页、分支切换、收藏与分组
             HStack(spacing: 6) {
                 compactActionButton(title: "Finder", icon: "folder") {
                     ExternalLauncher.openInFinder(path: repo.path)
+                }
+
+                if let editor = store.preferredEditor {
+                    compactActionButton(title: editor.name, icon: editor.sfSymbol) {
+                        ExternalLauncher.openRepository(path: repo.path, with: editor)
+                    }
+                }
+
+                if let terminal = store.preferredTerminal {
+                    compactActionButton(title: terminal.name, icon: terminal.sfSymbol) {
+                        ExternalLauncher.openRepository(path: repo.path, with: terminal)
+                    }
                 }
 
                 if let webURL = repo.primaryWebURL {

@@ -37,6 +37,10 @@ enum ExternalLauncher {
         // 终端
         ("Warp", .terminal, ["/Applications/Warp.app"], "bolt.horizontal.circle.fill"),
         ("iTerm2", .terminal, ["/Applications/iTerm.app"], "apple.terminal.fill"),
+        ("Ghostty", .terminal, ["/Applications/Ghostty.app"], "terminal"),
+        ("Kitty", .terminal, ["/Applications/kitty.app", "/Applications/Kitty.app"], "terminal"),
+        ("Alacritty", .terminal, ["/Applications/Alacritty.app"], "terminal"),
+        ("WezTerm", .terminal, ["/Applications/WezTerm.app"], "terminal"),
         ("Termora", .terminal, ["/Applications/Termora.app"], "terminal"),
         ("系统终端 (Terminal)", .terminal, ["/System/Applications/Utilities/Terminal.app"], "terminal"),
 
@@ -46,12 +50,34 @@ enum ExternalLauncher {
         ("Sourcetree", .gitClient, ["/Applications/Sourcetree.app"], "arrow.triangle.branch")
     ]
 
-    static func installedApps() -> [ExternalApp] {
-        let fm = FileManager.default
+    static func expandedCandidatePaths(
+        for paths: [String],
+        homeDirectory: String = NSHomeDirectory()
+    ) -> [String] {
+        var expanded: [String] = []
+        let userAppsPrefix = (homeDirectory as NSString).appendingPathComponent("Applications")
+        for path in paths {
+            expanded.append(path)
+            if path.hasPrefix("/Applications/") {
+                let relativeName = String(path.dropFirst("/Applications/".count))
+                let userPath = (userAppsPrefix as NSString).appendingPathComponent(relativeName)
+                if !expanded.contains(userPath) {
+                    expanded.append(userPath)
+                }
+            }
+        }
+        return expanded
+    }
+
+    static func installedApps(
+        fileManager: FileManager = .default,
+        homeDirectory: String = NSHomeDirectory()
+    ) -> [ExternalApp] {
         var found: [ExternalApp] = []
 
         for item in candidateApps {
-            if let existingPath = item.paths.first(where: { fm.fileExists(atPath: $0) }) {
+            let pathsToCheck = expandedCandidatePaths(for: item.paths, homeDirectory: homeDirectory)
+            if let existingPath = pathsToCheck.first(where: { fileManager.fileExists(atPath: $0) }) {
                 found.append(
                     ExternalApp(
                         name: item.name,
@@ -65,12 +91,83 @@ enum ExternalLauncher {
         return found
     }
 
-    static func installedEditors() -> [ExternalApp] {
-        installedApps().filter { $0.category == .editor }
+    static func installedEditors(
+        fileManager: FileManager = .default,
+        homeDirectory: String = NSHomeDirectory()
+    ) -> [ExternalApp] {
+        installedApps(fileManager: fileManager, homeDirectory: homeDirectory).filter { $0.category == .editor }
     }
 
-    static func installedTerminals() -> [ExternalApp] {
-        installedApps().filter { $0.category == .terminal }
+    static func installedTerminals(
+        fileManager: FileManager = .default,
+        homeDirectory: String = NSHomeDirectory()
+    ) -> [ExternalApp] {
+        installedApps(fileManager: fileManager, homeDirectory: homeDirectory).filter { $0.category == .terminal }
+    }
+
+    static func customApp(
+        at rawPath: String,
+        category: ExternalApp.Category,
+        fileManager: FileManager = .default
+    ) -> ExternalApp? {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        let normalized = (trimmed as NSString).expandingTildeInPath
+        guard normalized.lowercased().hasSuffix(".app") else { return nil }
+
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: normalized, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return nil
+        }
+
+        let bundle = Bundle(path: normalized)
+        let bundleDisplayName = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let bundleName = (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackName = URL(fileURLWithPath: normalized).deletingPathExtension().lastPathComponent
+        let displayName = [bundleDisplayName, bundleName, fallbackName]
+            .compactMap { $0 }
+            .first(where: { !$0.isEmpty }) ?? fallbackName
+
+        let symbol: String
+        switch category {
+        case .editor:
+            symbol = "chevron.left.forwardslash.chevron.right"
+        case .terminal:
+            symbol = "terminal"
+        case .gitClient:
+            symbol = "arrow.triangle.branch"
+        }
+
+        return ExternalApp(
+            name: displayName,
+            category: category,
+            bundlePath: normalized,
+            sfSymbol: symbol
+        )
+    }
+
+    static func resolvePreferredApp(
+        preferredPath: String?,
+        installed: [ExternalApp],
+        category: ExternalApp.Category,
+        fileManager: FileManager = .default
+    ) -> ExternalApp? {
+        if let rawPath = preferredPath?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawPath.isEmpty {
+            let normalized = (rawPath as NSString).expandingTildeInPath
+            if let matched = installed.first(where: { $0.bundlePath == normalized || $0.bundlePath == rawPath }),
+               fileManager.fileExists(atPath: matched.bundlePath) {
+                return matched
+            }
+            if let custom = customApp(at: normalized, category: category, fileManager: fileManager) {
+                return custom
+            }
+        }
+        return installed.first(where: { fileManager.fileExists(atPath: $0.bundlePath) }) ?? installed.first
     }
 
     static func openInFinder(path: String) {

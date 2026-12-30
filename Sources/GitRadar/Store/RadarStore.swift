@@ -801,11 +801,47 @@ final class RadarStore: ObservableObject {
 
     // MARK: - 计算属性与过滤结果
     var preferredEditor: ExternalApp? {
-        installedEditors.first(where: { $0.bundlePath == preferredEditorPath }) ?? installedEditors.first
+        ExternalLauncher.resolvePreferredApp(
+            preferredPath: preferredEditorPath,
+            installed: installedEditors,
+            category: .editor
+        )
     }
 
     var preferredTerminal: ExternalApp? {
-        installedTerminals.first(where: { $0.bundlePath == preferredTerminalPath }) ?? installedTerminals.first
+        ExternalLauncher.resolvePreferredApp(
+            preferredPath: preferredTerminalPath,
+            installed: installedTerminals,
+            category: .terminal
+        )
+    }
+
+    var selectableEditors: [ExternalApp] {
+        if let current = preferredEditor,
+           !installedEditors.contains(where: { $0.bundlePath == current.bundlePath }) {
+            return [current] + installedEditors
+        }
+        return installedEditors
+    }
+
+    var selectableTerminals: [ExternalApp] {
+        if let current = preferredTerminal,
+           !installedTerminals.contains(where: { $0.bundlePath == current.bundlePath }) {
+            return [current] + installedTerminals
+        }
+        return installedTerminals
+    }
+
+    func refreshInstalledApps() {
+        installedEditors = ExternalLauncher.installedEditors()
+        installedTerminals = ExternalLauncher.installedTerminals()
+
+        if preferredEditorPath == nil {
+            preferredEditorPath = installedEditors.first?.bundlePath
+        }
+        if preferredTerminalPath == nil {
+            preferredTerminalPath = installedTerminals.first?.bundlePath
+        }
     }
 
     var selectedRepository: GitRepository? {
