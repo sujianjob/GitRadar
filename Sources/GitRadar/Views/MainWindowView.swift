@@ -100,6 +100,9 @@ struct MainWindowView: View {
                 }
             )
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            store.refreshInstalledApps()
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleDrop(providers: providers)
         }
@@ -991,6 +994,26 @@ struct MainWindowView: View {
                     .buttonStyle(.borderless)
                     .help("在 Finder 中打开")
 
+                    if let editor = store.preferredEditor {
+                        Button {
+                            ExternalLauncher.openRepository(path: repo.path, with: editor)
+                        } label: {
+                            Image(systemName: editor.sfSymbol)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("在 \(editor.name) 中打开")
+                    }
+
+                    if let terminal = store.preferredTerminal {
+                        Button {
+                            ExternalLauncher.openRepository(path: repo.path, with: terminal)
+                        } label: {
+                            Image(systemName: terminal.sfSymbol)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("在 \(terminal.name) 中打开")
+                    }
+
                     if let webURL = repo.primaryWebURL {
                         Button {
                             ExternalLauncher.openInBrowser(urlString: webURL)
@@ -1002,22 +1025,12 @@ struct MainWindowView: View {
                     }
                 }
             }
-            .width(min: 65, ideal: 80)
+            .width(min: 95, ideal: 115)
         }
         .contextMenu(forSelectionType: String.self) { items in
             if let firstID = items.first,
                let repo = store.repositories.first(where: { $0.id == firstID }) {
-                Button {
-                    ExternalLauncher.openInVSCode(path: repo.path)
-                } label: {
-                    Label("在 VS Code 中打开", systemImage: "chevron.left.forwardslash.chevron.right")
-                }
-
-                Button {
-                    ExternalLauncher.openInAntigravity(path: repo.path)
-                } label: {
-                    Label("在 Antigravity IDE 中打开", systemImage: "terminal")
-                }
+                RepositoryOpenMenu(store: store, path: repo.path)
 
                 Button {
                     ExternalLauncher.openInFinder(path: repo.path)

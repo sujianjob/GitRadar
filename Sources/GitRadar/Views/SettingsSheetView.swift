@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsSheetView: View {
     @ObservedObject var store: RadarStore
@@ -1823,7 +1824,7 @@ struct SettingsSheetView: View {
                     Text("当前策略与路径说明")
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text("配置操作")
-                        .frame(width: 180, alignment: .trailing)
+                        .frame(width: 220, alignment: .trailing)
                 }
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
@@ -1900,6 +1901,72 @@ struct SettingsSheetView: View {
                         Divider().padding(.horizontal, 16).opacity(0.5)
 
                         settingCardRow(
+                            icon: "chevron.left.forwardslash.chevron.right",
+                            title: "默认编辑器 / IDE",
+                            subtitle: preferredAppSubtitle(
+                                savedPath: store.preferredEditorPath,
+                                resolvedApp: store.preferredEditor,
+                                emptyMessage: "未检测到已安装的编辑器，请点击右侧选择自定义 .app"
+                            )
+                        ) {
+                            HStack(spacing: 6) {
+                                if !store.selectableEditors.isEmpty {
+                                    Picker("", selection: preferredEditorSelectionBinding) {
+                                        ForEach(store.selectableEditors) { app in
+                                            Text(app.name).tag(app.bundlePath)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .controlSize(.small)
+                                    .frame(width: 146)
+                                }
+
+                                Button(store.selectableEditors.isEmpty ? "选择 .app..." : "选择...") {
+                                    chooseCustomApp(for: .editor)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .fixedSize()
+                                .help("选择自定义编辑器 .app 应用")
+                            }
+                        }
+
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+
+                        settingCardRow(
+                            icon: "terminal",
+                            title: "默认终端工具",
+                            subtitle: preferredAppSubtitle(
+                                savedPath: store.preferredTerminalPath,
+                                resolvedApp: store.preferredTerminal,
+                                emptyMessage: "未检测到已安装的终端工具，请点击右侧选择自定义 .app"
+                            )
+                        ) {
+                            HStack(spacing: 6) {
+                                if !store.selectableTerminals.isEmpty {
+                                    Picker("", selection: preferredTerminalSelectionBinding) {
+                                        ForEach(store.selectableTerminals) { app in
+                                            Text(app.name).tag(app.bundlePath)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .controlSize(.small)
+                                    .frame(width: 146)
+                                }
+
+                                Button(store.selectableTerminals.isEmpty ? "选择 .app..." : "选择...") {
+                                    chooseCustomApp(for: .terminal)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .fixedSize()
+                                .help("选择自定义终端 .app 应用")
+                            }
+                        }
+
+                        Divider().padding(.horizontal, 16).opacity(0.5)
+
+                        settingCardRow(
                             icon: "photo.stack",
                             title: "项目图标与头像缓存",
                             subtitle: ProjectMetadataInspector.avatarCacheDirectory.path
@@ -1940,6 +2007,79 @@ struct SettingsSheetView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .padding(18)
+        .onAppear {
+            store.refreshInstalledApps()
+        }
+    }
+
+    private var preferredEditorSelectionBinding: Binding<String> {
+        Binding(
+            get: { store.preferredEditor?.bundlePath ?? "" },
+            set: { newPath in
+                guard !newPath.isEmpty else { return }
+                store.preferredEditorPath = newPath
+                store.saveConfig()
+            }
+        )
+    }
+
+    private var preferredTerminalSelectionBinding: Binding<String> {
+        Binding(
+            get: { store.preferredTerminal?.bundlePath ?? "" },
+            set: { newPath in
+                guard !newPath.isEmpty else { return }
+                store.preferredTerminalPath = newPath
+                store.saveConfig()
+            }
+        )
+    }
+
+    private func preferredAppSubtitle(
+        savedPath: String?,
+        resolvedApp: ExternalApp?,
+        emptyMessage: String
+    ) -> String {
+        guard let app = resolvedApp else {
+            return emptyMessage
+        }
+        if let saved = savedPath?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !saved.isEmpty {
+            let normalizedSaved = (saved as NSString).expandingTildeInPath
+            if normalizedSaved != app.bundlePath {
+                return "原路径已失效，已回退至：\(app.bundlePath)"
+            }
+        }
+        return app.bundlePath
+    }
+
+    private func chooseCustomApp(for category: ExternalApp.Category) {
+        let panel = NSOpenPanel()
+        panel.title = category == .editor ? "选择自定义编辑器 (.app)" : "选择自定义终端 (.app)"
+        panel.message = category == .editor
+            ? "选择一个 macOS .app 应用作为默认编辑器"
+            : "选择一个 macOS .app 应用作为默认终端工具"
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.treatsFilePackagesAsDirectories = false
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard ExternalLauncher.customApp(at: url.path, category: category) != nil else {
+            store.showBanner("所选项目不是有效的 .app 应用包", isError: true)
+            return
+        }
+
+        switch category {
+        case .editor:
+            store.preferredEditorPath = url.path
+        case .terminal:
+            store.preferredTerminalPath = url.path
+        case .gitClient:
+            return
+        }
+        store.saveConfig()
     }
 
     private func settingCardRow<Control: View>(
@@ -1972,7 +2112,7 @@ struct SettingsSheetView: View {
                 Spacer()
                 control()
             }
-            .frame(width: 180, alignment: .trailing)
+            .frame(width: 220, alignment: .trailing)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 11)

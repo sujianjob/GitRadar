@@ -154,6 +154,20 @@ struct RepoCardView: View {
                     ExternalLauncher.openInFinder(path: repo.path)
                 }
 
+                if let editor = store.preferredEditor {
+                    toolButton(title: editor.name, icon: editor.sfSymbol) {
+                        ExternalLauncher.openRepository(path: repo.path, with: editor)
+                    }
+                    .help("在 \(editor.name) 中打开")
+                }
+
+                if let terminal = store.preferredTerminal {
+                    toolButton(title: terminal.name, icon: terminal.sfSymbol) {
+                        ExternalLauncher.openRepository(path: repo.path, with: terminal)
+                    }
+                    .help("在 \(terminal.name) 中打开")
+                }
+
                 if let webURL = repo.primaryWebURL {
                     toolButton(title: "远程主页", icon: "safari") {
                         ExternalLauncher.openInBrowser(urlString: webURL)
@@ -271,17 +285,7 @@ struct RepoCardView: View {
 
         Divider()
 
-        Button {
-            ExternalLauncher.openInVSCode(path: repo.path)
-        } label: {
-            Label("在 VS Code 中打开", systemImage: "chevron.left.forwardslash.chevron.right")
-        }
-
-        Button {
-            ExternalLauncher.openInAntigravity(path: repo.path)
-        } label: {
-            Label("在 Antigravity IDE 中打开", systemImage: "terminal")
-        }
+        RepositoryOpenMenu(store: store, path: repo.path)
 
         Button {
             ExternalLauncher.openInFinder(path: repo.path)
