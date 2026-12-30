@@ -149,50 +149,18 @@ struct RepoCardView: View {
                 .frame(height: 1)
 
             // MARK: 4. 底部工具栏
-            HStack(alignment: .center, spacing: 8) {
-                toolButton(title: "Finder", icon: "folder") {
-                    ExternalLauncher.openInFinder(path: repo.path)
-                }
+            HStack(spacing: 12) {
+                RepositoryTools(repo: repo, store: store)
+                    .layoutPriority(1)
 
-                if let editor = store.preferredEditor {
-                    toolButton(title: editor.name, icon: editor.sfSymbol) {
-                        ExternalLauncher.openRepository(path: repo.path, with: editor)
-                    }
-                    .help("在 \(editor.name) 中打开")
-                }
-
-                if let terminal = store.preferredTerminal {
-                    toolButton(title: terminal.name, icon: terminal.sfSymbol) {
-                        ExternalLauncher.openRepository(path: repo.path, with: terminal)
-                    }
-                    .help("在 \(terminal.name) 中打开")
-                }
-
-                if let webURL = repo.primaryWebURL {
-                    toolButton(title: "远程主页", icon: "safari") {
-                        ExternalLauncher.openInBrowser(urlString: webURL)
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                if let fullRepoAddress = repo.primaryWebURL ?? repo.remotes.first?.fetchURL {
-                    Text(fullRepoAddress)
-                        .font(AppTheme.Typography.code)
-                        .foregroundStyle(AppTheme.textMuted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .help(fullRepoAddress)
-                } else {
-                    Text(repo.path)
-                        .font(AppTheme.Typography.code)
-                        .foregroundStyle(AppTheme.textMuted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .help(repo.path)
-                }
+                let address = repo.primaryWebURL ?? repo.remotes.first?.fetchURL ?? repo.path
+                Text(address)
+                    .font(AppTheme.Typography.code)
+                    .foregroundStyle(AppTheme.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(minWidth: 36, maxWidth: .infinity, alignment: .trailing)
+                    .help(address)
             }
         }
         .padding(16)
@@ -236,32 +204,6 @@ struct RepoCardView: View {
                 .lineLimit(1)
         }
         .fixedSize()
-    }
-
-    private func toolButton(title: String, icon: String, highlight: Color? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 11))
-                    .foregroundStyle(highlight != nil ? Color.white : AppTheme.textSecondary)
-                Text(title)
-                    .font(AppTheme.Typography.label)
-                    .foregroundStyle(highlight != nil ? Color.white : AppTheme.textPrimary)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
-                    .fill(highlight ?? AppTheme.subtleSurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppTheme.controlRadius, style: .continuous)
-                    .stroke(highlight != nil ? Color.clear : AppTheme.hairlineBorder, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .fixedSize(horizontal: true, vertical: true)
     }
 
     @ViewBuilder

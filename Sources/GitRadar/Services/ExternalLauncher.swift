@@ -19,8 +19,8 @@ struct ExternalApp: Identifiable, Hashable, Codable {
 enum ExternalLauncher {
     private static let candidateApps: [(name: String, category: ExternalApp.Category, paths: [String], symbol: String)] = [
         // 编辑器 / IDE
-        ("Antigravity IDE", .editor, ["/Applications/Antigravity IDE.app", "/Applications/Antigravity.app"], "sparkles"),
         ("VS Code", .editor, ["/Applications/Visual Studio Code.app"], "chevron.left.forwardslash.chevron.right"),
+        ("Antigravity IDE", .editor, ["/Applications/Antigravity IDE.app", "/Applications/Antigravity.app"], "sparkles"),
         ("Cursor", .editor, ["/Applications/Cursor.app"], "cursorarrow.rays"),
         ("Zed", .editor, ["/Applications/Zed.app"], "bolt.fill"),
         ("Trae", .editor, ["/Applications/Trae.app"], "wand.and.stars"),
@@ -35,13 +35,13 @@ enum ExternalLauncher {
         ("Obsidian", .editor, ["/Applications/Obsidian.app"], "book.closed.fill"),
 
         // 终端
+        ("Otty", .terminal, ["/Applications/Otty.app"], "terminal"),
         ("Warp", .terminal, ["/Applications/Warp.app"], "bolt.horizontal.circle.fill"),
         ("iTerm2", .terminal, ["/Applications/iTerm.app"], "apple.terminal.fill"),
         ("Ghostty", .terminal, ["/Applications/Ghostty.app"], "terminal"),
         ("Kitty", .terminal, ["/Applications/kitty.app", "/Applications/Kitty.app"], "terminal"),
         ("Alacritty", .terminal, ["/Applications/Alacritty.app"], "terminal"),
         ("WezTerm", .terminal, ["/Applications/WezTerm.app"], "terminal"),
-        ("Otty", .terminal, ["/Applications/Otty.app"], "terminal"),
         ("Termora", .terminal, ["/Applications/Termora.app"], "terminal"),
         ("系统终端 (Terminal)", .terminal, ["/System/Applications/Utilities/Terminal.app"], "terminal"),
 

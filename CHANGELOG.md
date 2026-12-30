@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本 (Semantic Versioning)](https://semver.org/lang/zh-CN/) 进行版本管理。
 
+## [0.6.5] - 2026-12-30
+
+### Fixed
+- 修复仓库卡片重叠和详情栏按钮被裁切的问题。工具栏会根据可用宽度显示完整名称、简短标签或图标。
+
+### Changed
+- 未设置偏好时，优先使用已安装的 VS Code 和 Otty，保留已有的编辑器和终端选择。
+
+---
+
 ## [0.6.3] - 2026-12-28
 
 ### Added
