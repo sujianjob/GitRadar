@@ -20,17 +20,18 @@ fi
 
 echo "🔨 [1/4] 正在编译 Release 版本..."
 BUILD_FLAGS=()
-# Keep array expansion safe under `set -u` on older bash versions.
-BUILD_FLAGS_EXPANSION=()
-if [ "${#BUILD_FLAGS[@]}" -gt 0 ]; then
-    BUILD_FLAGS_EXPANSION=("${BUILD_FLAGS[@]}")
+# Build the command as an array so empty optional flags are safe under `set -u`.
+BUILD_COMMAND=(swift build -c release)
+if [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" ] && [ ! -f "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ]; then
+    export SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+    BUILD_COMMAND+=(--build-system native)
 fi
 if [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" ] && [ ! -f "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ]; then
     export SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
     BUILD_FLAGS+=(--build-system native)
 fi
 
-if swift build -c release "${BUILD_FLAGS_EXPANSION[@]}" --arch arm64 --arch x86_64 2>/dev/null; then
+if "${BUILD_COMMAND[@]}" --arch arm64 --arch x86_64 2>/dev/null; then
     if [ -f ".build/out/Products/Release/${APP_NAME}" ]; then
         BIN_PATH=".build/out/Products/Release/${APP_NAME}"
     else
@@ -38,7 +39,7 @@ if swift build -c release "${BUILD_FLAGS_EXPANSION[@]}" --arch arm64 --arch x86_
     fi
     echo "   ✅ 已生成通用二进制 (Universal Binary: arm64 + x86_64)"
 else
-    swift build -c release "${BUILD_FLAGS[@]}"
+    "${BUILD_COMMAND[@]}"
     if [ -f ".build/out/Products/Release/${APP_NAME}" ]; then
         BIN_PATH=".build/out/Products/Release/${APP_NAME}"
     else
