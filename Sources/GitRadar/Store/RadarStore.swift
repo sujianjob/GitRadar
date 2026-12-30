@@ -169,8 +169,10 @@ final class RadarStore: ObservableObject {
     // 外部工具与 Git 偏好
     @Published var installedEditors: [ExternalApp] = []
     @Published var installedTerminals: [ExternalApp] = []
-    @Published var preferredEditorPath: String? = nil
-    @Published var preferredTerminalPath: String? = nil
+    @Published var preferredEditorPath: String? { didSet { resolveEditor() } }
+    @Published var preferredTerminalPath: String? { didSet { resolveTerminal() } }
+    @Published private(set) var preferredEditor: ExternalApp?
+    @Published private(set) var preferredTerminal: ExternalApp?
     @Published var defaultScanDepth: Int = 4
     @Published var pullUseRebase: Bool = false
     @Published var fetchUsePrune: Bool = true
@@ -223,9 +225,6 @@ final class RadarStore: ObservableObject {
         self.rankingSnapshotsFileURL = dir.appendingPathComponent("ranking_snapshots.json")
         self.aiCacheFileURL = dir.appendingPathComponent("ai_cache.json")
 
-        self.installedEditors = ExternalLauncher.installedEditors()
-        self.installedTerminals = ExternalLauncher.installedTerminals()
-
         loadConfig()
         loadStarredCache()
         loadRankingCache()
@@ -234,12 +233,7 @@ final class RadarStore: ObservableObject {
         observeSystemAppearanceChanges()
         updateApplicationIcon()
 
-        if preferredEditorPath == nil {
-            preferredEditorPath = installedEditors.first?.bundlePath
-        }
-        if preferredTerminalPath == nil {
-            preferredTerminalPath = installedTerminals.first?.bundlePath
-        }
+        refreshInstalledApps()
 
         Task {
             await scanAndRefreshAll()
@@ -800,16 +794,16 @@ final class RadarStore: ObservableObject {
     }
 
     // MARK: - 计算属性与过滤结果
-    var preferredEditor: ExternalApp? {
-        ExternalLauncher.resolvePreferredApp(
+    private func resolveEditor() {
+        preferredEditor = ExternalLauncher.resolvePreferredApp(
             preferredPath: preferredEditorPath,
             installed: installedEditors,
             category: .editor
         )
     }
 
-    var preferredTerminal: ExternalApp? {
-        ExternalLauncher.resolvePreferredApp(
+    private func resolveTerminal() {
+        preferredTerminal = ExternalLauncher.resolvePreferredApp(
             preferredPath: preferredTerminalPath,
             installed: installedTerminals,
             category: .terminal
@@ -833,8 +827,11 @@ final class RadarStore: ObservableObject {
     }
 
     func refreshInstalledApps() {
-        installedEditors = ExternalLauncher.installedEditors()
-        installedTerminals = ExternalLauncher.installedTerminals()
+        let apps = ExternalLauncher.installedApps()
+        installedEditors = apps.filter { $0.category == .editor }
+        installedTerminals = apps.filter { $0.category == .terminal }
+        resolveEditor()
+        resolveTerminal()
 
         if preferredEditorPath == nil {
             preferredEditorPath = installedEditors.first?.bundlePath

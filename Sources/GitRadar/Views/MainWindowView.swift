@@ -100,6 +100,9 @@ struct MainWindowView: View {
                 }
             )
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            store.refreshInstalledApps()
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleDrop(providers: providers)
         }
@@ -1027,45 +1030,7 @@ struct MainWindowView: View {
         .contextMenu(forSelectionType: String.self) { items in
             if let firstID = items.first,
                let repo = store.repositories.first(where: { $0.id == firstID }) {
-                if let editor = store.preferredEditor {
-                    Button {
-                        ExternalLauncher.openRepository(path: repo.path, with: editor)
-                    } label: {
-                        Label("在 \(editor.name) 中打开", systemImage: editor.sfSymbol)
-                    }
-                }
-
-                if let terminal = store.preferredTerminal {
-                    Button {
-                        ExternalLauncher.openRepository(path: repo.path, with: terminal)
-                    } label: {
-                        Label("在 \(terminal.name) 中打开", systemImage: terminal.sfSymbol)
-                    }
-                }
-
-                if !store.installedEditors.isEmpty {
-                    Menu("用其他编辑器打开") {
-                        ForEach(store.installedEditors) { app in
-                            Button {
-                                ExternalLauncher.openRepository(path: repo.path, with: app)
-                            } label: {
-                                Label(app.name, systemImage: app.sfSymbol)
-                            }
-                        }
-                    }
-                }
-
-                if !store.installedTerminals.isEmpty {
-                    Menu("用其他终端打开") {
-                        ForEach(store.installedTerminals) { app in
-                            Button {
-                                ExternalLauncher.openRepository(path: repo.path, with: app)
-                            } label: {
-                                Label(app.name, systemImage: app.sfSymbol)
-                            }
-                        }
-                    }
-                }
+                RepositoryOpenMenu(store: store, path: repo.path)
 
                 Button {
                     ExternalLauncher.openInFinder(path: repo.path)

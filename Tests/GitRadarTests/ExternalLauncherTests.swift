@@ -26,13 +26,16 @@ final class ExternalLauncherTests: XCTestCase {
     private func createFakeAppBundle(named fileName: String, in directory: URL, displayName: String? = nil) throws -> URL {
         let appURL = directory.appendingPathComponent(fileName, isDirectory: true)
         try FileManager.default.createDirectory(at: appURL, withIntermediateDirectories: true)
-        if let displayName {
-            let contentsURL = appURL.appendingPathComponent("Contents", isDirectory: true)
-            try FileManager.default.createDirectory(at: contentsURL, withIntermediateDirectories: true)
-            let plist: [String: Any] = ["CFBundleDisplayName": displayName]
-            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-            try data.write(to: contentsURL.appendingPathComponent("Info.plist"))
-        }
+        let contents = appURL.appendingPathComponent("Contents")
+        let bin = contents.appendingPathComponent("MacOS")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let exe = bin.appendingPathComponent("Stub")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: exe)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
+        let plist = ["CFBundleDisplayName": displayName ?? fileName,
+                     "CFBundlePackageType": "APPL", "CFBundleExecutable": "Stub"]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
         return appURL
     }
 
@@ -56,7 +59,10 @@ final class ExternalLauncherTests: XCTestCase {
         _ = try createFakeAppBundle(named: "Alacritty.app", in: userAppsDir)
         _ = try createFakeAppBundle(named: "WezTerm.app", in: userAppsDir)
 
-        let terminals = ExternalLauncher.installedTerminals(homeDirectory: tempHome.path)
+        let otty = try createFakeAppBundle(named: "Otty.app", in: userAppsDir)
+        let terminals = ExternalLauncher.installedApps(homeDirectory: tempHome.path, systemRoot: tempHome.appendingPathComponent("isolated").path).filter { $0.category == .terminal }
+        XCTAssertEqual(terminals.first { $0.name == "Otty" }?.bundlePath, otty.path)
+        XCTAssertTrue(terminals.allSatisfy { $0.bundlePath.hasPrefix(userAppsDir.path + "/") })
         let names = Set(terminals.map(\.name))
 
         XCTAssertTrue(names.contains("Ghostty"))
@@ -107,5 +113,20 @@ final class ExternalLauncherTests: XCTestCase {
             category: .editor
         )
         XCTAssertNil(emptyResolved)
+        try FileManager.default.removeItem(at: detectedURL)
+        XCTAssertNil(ExternalLauncher.resolvePreferredApp(preferredPath: detectedURL.path, installed: installed, category: .editor))
+    }
+
+    @MainActor
+    func testRejectInvalidApps() throws {
+        let empty = userAppsDir.appendingPathComponent("Empty.app")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        let file = userAppsDir.appendingPathComponent("File.app")
+        try Data().write(to: file)
+        let broken = try createFakeAppBundle(named: "Broken.app", in: userAppsDir)
+        try FileManager.default.removeItem(at: broken.appendingPathComponent("Contents/MacOS/Stub"))
+        for url in [empty, file, broken] {
+            XCTAssertNil(ExternalLauncher.customApp(at: url.path, category: .terminal))
+        }
     }
 }
